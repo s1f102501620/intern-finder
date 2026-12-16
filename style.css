@@ -1,0 +1,446 @@
+/* =====================================================
+   デザイントークン（色・余白・角丸はここで一元管理）
+===================================================== */
+:root {
+  /* ── カラー ── */
+  --bg:           #f3f4f8;
+  --surface:      #ffffff;
+  --border:       #dde1e9;
+  --text:         #1a2233;
+  --text-muted:   #64748b;
+  --accent:       #0f766e;
+  --accent-dark:  #115e59;
+  --accent-tint:  #e6f4f2;
+  --danger:       #dc2626;
+
+  /* 締切の緊急度 */
+  --clr-overdue:     #dc2626;
+  --clr-overdue-bg:  #fff1f1;
+  --clr-soon:        #d97706;
+  --clr-soon-bg:     #fffbeb;
+  --clr-done-text:   #94a3b8;
+
+  /* ── 角丸・影 ── */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-full: 999px;
+  --shadow-card:  0 1px 4px rgba(15, 23, 42, .07);
+  --shadow-modal: 0 12px 40px rgba(15, 23, 42, .18);
+  --shadow-fab:   0 6px 20px rgba(15, 118, 110, .35);
+
+  /* ── レイアウト ── */
+  --content-max: 720px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* =====================================================
+   ベース
+===================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap;
+}
+
+.app {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 20px 16px calc(96px + var(--safe-bottom)); /* 下は FAB 分の余白 */
+}
+
+/* =====================================================
+   ヘッダー
+===================================================== */
+.app-header { margin-bottom: 14px; }
+.app-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.summary-text {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* =====================================================
+   検索・状態タブ
+===================================================== */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.search-input {
+  width: 100%;
+  font-size: 16px; /* iOS のズーム防止 */
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text);
+}
+.search-input:focus { outline: none; border-color: var(--accent); }
+
+/* 横スクロールできるタブ列（スマホで折り返さない） */
+.status-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.status-tabs::-webkit-scrollbar { display: none; }
+
+.status-tab {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: var(--r-full);
+  cursor: pointer;
+}
+.status-tab[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.status-tab-count {
+  font-size: 11px;
+  opacity: .8;
+}
+
+/* =====================================================
+   空状態
+===================================================== */
+.empty-hint {
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--r-md);
+  padding: 24px 16px;
+  font-size: 14px;
+  margin: 0;
+}
+
+/* =====================================================
+   一覧カード
+===================================================== */
+.record-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.record-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-card);
+}
+.record-card.is-overdue { border-left-color: var(--clr-overdue); background: var(--clr-overdue-bg); }
+.record-card.is-soon    { border-left-color: var(--clr-soon);    background: var(--clr-soon-bg); }
+.record-card.is-normal  { border-left-color: var(--accent); }
+.record-card.is-done    { border-left-color: var(--border); }
+.record-card.is-done .card-title { color: var(--text-muted); }
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.card-titles { min-width: 0; }
+.card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  word-break: break-word;
+}
+.card-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.card-edit-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: var(--r-full);
+  cursor: pointer;
+}
+.card-edit-btn:hover { background: var(--accent-tint); }
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.status-badge {
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+  font-weight: 700;
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: var(--r-full);
+}
+.record-card.is-done .status-badge { background: #eef0f4; color: var(--text-muted); }
+
+.deadline { color: var(--text-muted); }
+.days-left { margin-left: 6px; color: var(--text); }
+.record-card.is-overdue .days-left { color: var(--clr-overdue); }
+.record-card.is-soon .days-left    { color: var(--clr-soon); }
+
+.card-fields {
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.card-row {
+  display: grid;
+  grid-template-columns: 3.5em 1fr;
+  gap: 8px;
+}
+.card-row dt { color: var(--text-muted); }
+.card-row dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-all;
+}
+.card-row--textarea dd {
+  white-space: pre-wrap;
+  word-break: break-word;
+  /* 長いメモは3行で省略 */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-row a { color: var(--accent); }
+
+/* =====================================================
+   FAB
+===================================================== */
+.fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(24px + var(--safe-bottom));
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 26px;
+  box-shadow: var(--shadow-fab);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+}
+.fab:hover  { background: var(--accent-dark); }
+.fab:active { transform: scale(.94); }
+
+/* =====================================================
+   追加・編集ダイアログ（<dialog>）
+===================================================== */
+.edit-dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: 90dvh;
+  padding: 0; /* 背景クリック判定のため。余白は .edit-form 側で取る */
+  border: none;
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-modal);
+  color: var(--text);
+}
+.edit-dialog::backdrop { background: rgba(15, 23, 42, .48); }
+
+.edit-form { padding: 20px; }
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.dialog-header h2 { margin: 0; font-size: 18px; }
+.dialog-close {
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: none;
+  font-size: 24px;
+  color: var(--text-muted);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.dialog-close:hover { background: var(--bg); }
+
+.form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.form-field label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.required-mark {
+  font-size: 10px;
+  color: #fff;
+  background: var(--danger);
+  padding: 0 6px;
+  border-radius: var(--r-full);
+}
+.form-field input,
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px; /* iOS のズーム防止 */
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+.form-field textarea { resize: vertical; }
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus { outline: none; border-color: var(--accent); }
+
+.form-error {
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.btn {
+  min-height: 46px;
+  padding: 0 18px;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.btn-primary {
+  flex: 1;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-dark); }
+.btn-danger {
+  border: 1.5px solid var(--danger);
+  background: var(--surface);
+  color: var(--danger);
+}
+
+/* スマホでは下から出るシート風に */
+@media (max-width: 480px) {
+  .edit-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+  }
+  .edit-form { padding-bottom: calc(24px + var(--safe-bottom)); }
+}
+
+/* =====================================================
+   Toast
+===================================================== */
+.toast-container {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: calc(100% - 40px);
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 60;
+  pointer-events: none;
+}
+.toast {
+  background: var(--text);
+  color: #fff;
+  text-align: center;
+  font-size: 14px;
+  padding: 12px 18px;
+  border-radius: var(--r-sm);
+  animation: toast-in .2s ease-out, toast-out .2s ease-in 1.8s forwards;
+}
+.toast-success { background: #065f46; }
+.toast-error   { background: #7f1d1d; }
+@keyframes toast-in  { from { opacity: 0; transform: translateY(8px); } }
+@keyframes toast-out { to   { opacity: 0; transform: translateY(-8px); } }
+
+/* =====================================================
+   アクセシビリティ
+===================================================== */
+.status-tab:focus-visible,
+.card-edit-btn:focus-visible,
+.fab:focus-visible,
+.dialog-close:focus-visible,
+.btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}
