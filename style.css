@@ -181,6 +181,26 @@ body {
 }
 .status-tabs::-webkit-scrollbar { display: none; }
 
+/*
+ * まだ隠れているタブがある側をフェードさせて「横にスクロールできる」ことを示す。
+ * クラスは app.js の updateStatusTabsFade() がスクロール位置に応じて付け外しする。
+ *   .has-more-start … 左側に隠れたタブがある
+ *   .has-more-end   … 右側に隠れたタブがある
+ */
+.status-tabs {
+  --tabs-fade-width: 28px;
+  --tabs-fade-start: 0px;
+  --tabs-fade-end: 0px;
+  -webkit-mask-image: linear-gradient(to right,
+    transparent 0, #000 var(--tabs-fade-start),
+    #000 calc(100% - var(--tabs-fade-end)), transparent 100%);
+          mask-image: linear-gradient(to right,
+    transparent 0, #000 var(--tabs-fade-start),
+    #000 calc(100% - var(--tabs-fade-end)), transparent 100%);
+}
+.status-tabs.has-more-start { --tabs-fade-start: var(--tabs-fade-width); }
+.status-tabs.has-more-end   { --tabs-fade-end:   var(--tabs-fade-width); }
+
 .status-tab {
   flex-shrink: 0;
   display: inline-flex;

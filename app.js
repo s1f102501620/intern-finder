@@ -411,6 +411,25 @@ function renderStatusTabs() {
     });
     statusTabsEl.appendChild(btn);
   });
+  updateStatusTabsFade();
+}
+
+/**
+ * スクロール位置の誤差（px）。小数ピクセルの丸めで端判定がぶれないように使う。
+ * @type {number}
+ */
+const SCROLL_EDGE_TOLERANCE_PX = 2;
+
+/**
+ * 状態タブ列の左右に「まだタブが隠れている」フェードを付け外しする。
+ * スクロールできない幅（PC など）ではどちらも外す。
+ * @returns {void}
+ */
+function updateStatusTabsFade() {
+  const { scrollLeft, scrollWidth, clientWidth } = statusTabsEl;
+  const maxScroll = scrollWidth - clientWidth;
+  statusTabsEl.classList.toggle("has-more-start", scrollLeft > SCROLL_EDGE_TOLERANCE_PX);
+  statusTabsEl.classList.toggle("has-more-end", maxScroll - scrollLeft > SCROLL_EDGE_TOLERANCE_PX);
 }
 
 /* =====================================================
@@ -975,6 +994,9 @@ searchInputEl.addEventListener("input", e => {
   searchText = e.target.value;
   render();
 });
+
+statusTabsEl.addEventListener("scroll", updateStatusTabsFade, { passive: true });
+window.addEventListener("resize", updateStatusTabsFade);
 
 /* =====================================================
    初期化
