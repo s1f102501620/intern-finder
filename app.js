@@ -584,6 +584,23 @@ function buildCard(record) {
 ===================================================== */
 
 /**
+ * ブラウザのタブ名の先頭に付ける件数の書式。例：(2) インターン管理
+ * @param {number} count
+ * @returns {string}
+ */
+const formatTitleBadge = count => `(${count}) `;
+
+/**
+ * ブラウザのタブ名（document.title）を更新する。
+ * 締切が近いものがあれば件数を先頭に付け、別のタブを見ていても気づけるようにする。
+ * @param {number} soonCount - APP_CONFIG.soonDays 日以内に締切のレコード数
+ * @returns {void}
+ */
+function updateDocumentTitle(soonCount) {
+  document.title = (soonCount > 0 ? formatTitleBadge(soonCount) : "") + APP_CONFIG.appTitle;
+}
+
+/**
  * 状態タブ・概要・一覧をすべて描画し直す。
  * 状態変数（records / filterStatus / searchText）を変えたら必ず呼ぶ。
  * @returns {void}
@@ -597,6 +614,7 @@ function render() {
   const soonCount = records.filter(r => getUrgency(r) === URGENCY.SOON).length;
   summaryTextEl.textContent =
     `${records.length}件` + (soonCount ? ` ／ ${APP_CONFIG.soonDays}日以内に締切 ${soonCount}件` : "");
+  updateDocumentTitle(soonCount);
 
   // 空状態
   if (records.length === 0) {
@@ -1002,7 +1020,6 @@ window.addEventListener("resize", updateStatusTabsFade);
    初期化
 ===================================================== */
 
-document.title = APP_CONFIG.appTitle;
 appTitleEl.textContent = APP_CONFIG.appTitle;
 document.getElementById("doneLastText").textContent = APP_CONFIG.doneLastLabel || "終わったものを下へ";
 records = RecordStorage.load(APP_CONFIG.storageKey);
