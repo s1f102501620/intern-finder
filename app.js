@@ -762,6 +762,7 @@ function handleDelete() {
  * @property {string}       format     - EXPORT_FORMAT
  * @property {number}       version    - EXPORT_VERSION
  * @property {string}       storageKey - どの用途のデータか（APP_CONFIG.storageKey）
+ * @property {string}       [presetId] - 書き出したときの用途の ID（案内表示用。旧ファイルにはない）
  * @property {string}       exportedAt - 書き出し日時（ISO 文字列）
  * @property {RecordItem[]} records
  */
@@ -777,6 +778,7 @@ function handleExport() {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
     storageKey: APP_CONFIG.storageKey,
+    presetId: APP_PRESET.id,
     exportedAt: new Date().toISOString(),
     records,
   };
@@ -795,6 +797,33 @@ function handleExport() {
 }
 
 /**
+ * 別の用途のファイルを読み込もうとしたときのエラー。
+ * どの用途のファイルかが分かれば preset に入れて、切替を案内できるようにする。
+ */
+class OtherPresetBackupError extends Error {
+  /**
+   * @param {Preset|null} preset - ファイルの用途（登録済みのプリセットに見つからなければ null）
+   */
+  constructor(preset) {
+    super(preset ? `「${preset.label}」用のファイルです` : "別の用途（設定）のデータです");
+    this.name = "OtherPresetBackupError";
+    /** @type {Preset|null} */
+    this.preset = preset;
+  }
+}
+
+/**
+ * 書き出しファイルの storageKey（なければ presetId）から、登録済みのプリセットを探す。
+ * @param {BackupFile} data
+ * @returns {Preset|null}
+ */
+function findPresetForBackup(data) {
+  return APP_CONFIG_PRESETS.find(p => p.config.storageKey === data.storageKey)
+    || APP_CONFIG_PRESETS.find(p => p.id === data.presetId)
+    || null;
+}
+
+/**
  * 読み込んだ JSON テキストを検証し、レコード配列を取り出す。
  * @param {string} text
  * @returns {RecordItem[]} 不正な形式なら例外を投げる
@@ -805,7 +834,7 @@ function parseBackup(text) {
     throw new Error("このアプリの書き出しファイルではありません");
   }
   if (data.storageKey !== APP_CONFIG.storageKey) {
-    throw new Error("別の用途（設定）のデータです");
+    throw new OtherPresetBackupError(findPresetForBackup(data));
   }
   return data.records.filter(r => r && typeof r.id === "string");
 }
@@ -851,6 +880,14 @@ async function handleImportFile(e) {
     showToast(`追加 ${added}件・更新 ${updated}件`);
   } catch (err) {
     console.warn("読み込みエラー:", err);
+    // 別の用途のファイル：その用途に切り替えるか確認する（切替後にもう一度読み込んでもらう）
+    if (err instanceof OtherPresetBackupError && err.preset) {
+      const ok = window.confirm(
+        `${err.message}。用途を「${err.preset.label}」に切り替えますか？\n（切り替えたあと、もう一度「読み込み」からファイルを選んでください）`
+      );
+      if (ok) switchPreset(err.preset.id);
+      return;
+    }
     showToast(err instanceof SyntaxError ? "JSON の形式が正しくありません" : err.message, "error");
   }
 }
