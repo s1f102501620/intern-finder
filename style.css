@@ -77,6 +77,29 @@ body {
   color: var(--text-muted);
 }
 
+/* ヘッダー右上のバックアップボタン */
+.app-header { position: relative; }
+.backup-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 6px;
+}
+.backup-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: var(--r-full);
+  cursor: pointer;
+}
+.backup-btn:hover { color: var(--accent); border-color: var(--accent); }
+.backup-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
 /* =====================================================
    検索・状態タブ
 ===================================================== */

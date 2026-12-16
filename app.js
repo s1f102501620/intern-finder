@@ -25,6 +25,12 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** URL として受け付ける形式（http/https のみ） */
 const URL_PATTERN = /^https?:\/\/\S+$/i;
 
+/** 書き出しファイルの形式名（読み込み時の確認に使う） */
+const EXPORT_FORMAT = "record-manager-backup";
+
+/** 書き出しファイルの形式バージョン */
+const EXPORT_VERSION = 1;
+
 /** 検索ボックスのキーワード区切り（半角・全角スペース） */
 const SEARCH_SPLIT_PATTERN = /[\s　]+/;
 
@@ -77,6 +83,10 @@ const formErrorEl      = document.getElementById("formError");
 const deleteBtnEl      = document.getElementById("deleteBtn");
 
 const toastContainerEl = document.getElementById("toastContainer");
+
+const exportBtnEl       = document.getElementById("exportBtn");
+const importBtnEl       = document.getElementById("importBtn");
+const importFileInputEl = document.getElementById("importFileInput");
 
 /* =====================================================
    ユーティリティ（設定・日付）
@@ -589,8 +599,116 @@ function handleDelete() {
 }
 
 /* =====================================================
+   バックアップ（JSON 書き出し・読み込み）
+===================================================== */
+
+/**
+ * 書き出しファイルの中身。
+ * @typedef {Object} BackupFile
+ * @property {string}       format     - EXPORT_FORMAT
+ * @property {number}       version    - EXPORT_VERSION
+ * @property {string}       storageKey - どの用途のデータか（APP_CONFIG.storageKey）
+ * @property {string}       exportedAt - 書き出し日時（ISO 文字列）
+ * @property {RecordItem[]} records
+ */
+
+/**
+ * 全レコードを JSON ファイルとしてダウンロードさせる。
+ * ファイル名例: intern_finder_records_v1-2026-12-17.json
+ * @returns {void}
+ */
+function handleExport() {
+  /** @type {BackupFile} */
+  const backup = {
+    format: EXPORT_FORMAT,
+    version: EXPORT_VERSION,
+    storageKey: APP_CONFIG.storageKey,
+    exportedAt: new Date().toISOString(),
+    records,
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  a.href = url;
+  a.download = `${APP_CONFIG.storageKey}-${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(`${records.length}件を書き出しました`);
+}
+
+/**
+ * 読み込んだ JSON テキストを検証し、レコード配列を取り出す。
+ * @param {string} text
+ * @returns {RecordItem[]} 不正な形式なら例外を投げる
+ */
+function parseBackup(text) {
+  const data = JSON.parse(text);
+  if (!data || data.format !== EXPORT_FORMAT || !Array.isArray(data.records)) {
+    throw new Error("このアプリの書き出しファイルではありません");
+  }
+  if (data.storageKey !== APP_CONFIG.storageKey) {
+    throw new Error("別の用途（設定）のデータです");
+  }
+  return data.records.filter(r => r && typeof r.id === "string");
+}
+
+/**
+ * 読み込んだレコードを現在のデータにマージする。
+ * 同じ id があれば updatedAt が新しい方を残し、なければ追加する。
+ * @param {RecordItem[]} incoming
+ * @returns {{added: number, updated: number}}
+ */
+function mergeRecords(incoming) {
+  let added = 0;
+  let updated = 0;
+  incoming.forEach(item => {
+    const index = records.findIndex(r => r.id === item.id);
+    if (index === -1) {
+      records.push(item);
+      added++;
+    } else if ((item.updatedAt || 0) > (records[index].updatedAt || 0)) {
+      records[index] = item;
+      updated++;
+    }
+  });
+  return { added, updated };
+}
+
+/**
+ * ファイル選択後の読み込み処理。
+ * @param {Event} e
+ * @returns {Promise<void>}
+ */
+async function handleImportFile(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = ""; // 同じファイルをもう一度選べるようにする
+  if (!file) return;
+
+  try {
+    const incoming = parseBackup(await file.text());
+    if (!window.confirm(`${incoming.length}件のデータを読み込みます（同じデータは新しい方で上書き）。よろしいですか？`)) return;
+    const { added, updated } = mergeRecords(incoming);
+    persist();
+    render();
+    showToast(`追加 ${added}件・更新 ${updated}件`);
+  } catch (err) {
+    console.warn("読み込みエラー:", err);
+    showToast(err instanceof SyntaxError ? "JSON の形式が正しくありません" : err.message, "error");
+  }
+}
+
+/* =====================================================
    イベントリスナー
 ===================================================== */
+
+exportBtnEl.addEventListener("click", handleExport);
+importBtnEl.addEventListener("click", () => importFileInputEl.click());
+importFileInputEl.addEventListener("change", handleImportFile);
+
 
 addBtnEl.addEventListener("click", () => openDialog());
 dialogCloseBtnEl.addEventListener("click", closeDialog);

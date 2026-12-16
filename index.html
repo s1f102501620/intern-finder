@@ -15,6 +15,13 @@
     <header class="app-header">
       <h1 id="appTitle" class="app-title">インターン管理</h1>
       <p id="summaryText" class="summary-text"></p>
+
+      <!-- バックアップ（JSON の書き出し・読み込み） -->
+      <div class="backup-actions">
+        <button id="exportBtn" class="backup-btn" type="button">書き出し</button>
+        <button id="importBtn" class="backup-btn" type="button">読み込み</button>
+        <input id="importFileInput" type="file" accept="application/json,.json" hidden />
+      </div>
     </header>
 
     <!-- 検索・絞り込み -->
