@@ -48,6 +48,7 @@
  * @property {string}     deadlineField   - 締切として並べ替え・強調に使う date 項目の key
  * @property {string}     statusField     - 絞り込みタブに使う select 項目の key
  * @property {string[]}   doneStatuses    - 締切の強調をしない（終わった扱いの）状態
+ * @property {string}     doneLastLabel   - 「終わった扱いのものを一覧の下へ」チェックボックスの文言
  * @property {number}     soonDays        - 締切が何日以内なら「もうすぐ」と強調するか
  * @property {FieldDef[]} fields          - 項目の定義（この順で入力フォームに並ぶ）
  */
@@ -67,6 +68,7 @@ const APP_CONFIG = Object.freeze({
   deadlineField: "deadline",
   statusField: "status",
   doneStatuses: ["応募済み", "選考中", "内定", "見送り", "辞退"],
+  doneLastLabel: "応募済みなどを下へ",
   soonDays: 3,
 
   fields: [

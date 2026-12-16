@@ -121,6 +121,31 @@ body {
 }
 .search-input:focus { outline: none; border-color: var(--accent); }
 
+/* 並び順 */
+.sort-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sort-select {
+  font-size: 16px; /* iOS のズーム防止 */
+  padding: 6px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+.done-last-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.done-last-label input { width: 18px; height: 18px; accent-color: var(--accent); }
+
 /* 横スクロールできるタブ列（スマホで折り返さない） */
 .status-tabs {
   display: flex;

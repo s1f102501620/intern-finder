@@ -29,6 +29,16 @@
       <label class="sr-only" for="searchInput">キーワード検索</label>
       <input id="searchInput" class="search-input" type="search" placeholder="キーワードで検索" autocomplete="off" />
 
+      <!-- 並び順（選択肢は app.js の SORT_MODES から生成） -->
+      <div class="sort-row">
+        <label class="sr-only" for="sortSelect">並び順</label>
+        <select id="sortSelect" class="sort-select"></select>
+        <label class="done-last-label">
+          <input id="doneLastCheck" type="checkbox" checked />
+          <span id="doneLastText">終わったものを下へ</span>
+        </label>
+      </div>
+
       <!-- 状態タブ（config.js の statusField の選択肢から JS が生成） -->
       <div id="statusTabs" class="status-tabs" role="group" aria-label="状態で絞り込み"></div>
     </section>

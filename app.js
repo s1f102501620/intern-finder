@@ -31,6 +31,23 @@ const EXPORT_FORMAT = "record-manager-backup";
 /** 書き出しファイルの形式バージョン */
 const EXPORT_VERSION = 1;
 
+/** 並び順・「終わったものを下へ」の設定を保存する localStorage キー（用途ごとに分ける） */
+const VIEW_PREFS_STORAGE_KEY = `${APP_CONFIG.storageKey}__view`;
+
+/**
+ * 並び順の種類。value は select の値と保存値に使う。
+ * @readonly
+ * @type {ReadonlyArray<{value: string, label: string}>}
+ */
+const SORT_MODES = Object.freeze([
+  { value: "deadline", label: "締切が近い順" },
+  { value: "updated",  label: "更新が新しい順" },
+  { value: "title",    label: "名前順" }, // APP_CONFIG.titleField の五十音・ABC順
+]);
+
+/** 既定の並び順 */
+const DEFAULT_SORT_MODE = "deadline";
+
 /** 検索ボックスのキーワード区切り（半角・全角スペース） */
 const SEARCH_SPLIT_PATTERN = /[\s　]+/;
 
@@ -59,6 +76,12 @@ let filterStatus = STATUS_ALL;
 /** 検索キーワード（入力そのまま） */
 let searchText = "";
 
+/** 並び順（SORT_MODES の value） */
+let sortMode = DEFAULT_SORT_MODE;
+
+/** true なら doneStatuses の状態（応募済みなど）を一覧の下にまとめる */
+let doneLast = true;
+
 /** 編集中レコードの id（新規追加なら null） */
 let editingId = null;
 
@@ -69,6 +92,8 @@ let editingId = null;
 const appTitleEl       = document.getElementById("appTitle");
 const summaryTextEl    = document.getElementById("summaryText");
 const searchInputEl    = document.getElementById("searchInput");
+const sortSelectEl     = document.getElementById("sortSelect");
+const doneLastCheckEl  = document.getElementById("doneLastCheck");
 const statusTabsEl     = document.getElementById("statusTabs");
 const emptyHintEl      = document.getElementById("emptyHint");
 const recordListEl     = document.getElementById("recordList");
@@ -242,6 +267,46 @@ function compareByDeadline(a, b) {
 }
 
 /**
+ * 更新が新しい順に比べる。
+ * @param {RecordItem} a
+ * @param {RecordItem} b
+ * @returns {number}
+ */
+function compareByUpdated(a, b) {
+  return (b.updatedAt || 0) - (a.updatedAt || 0);
+}
+
+/**
+ * 見出し項目（企業名など）の名前順に比べる。日本語の読み順に近づけるため localeCompare("ja") を使う。
+ * @param {RecordItem} a
+ * @param {RecordItem} b
+ * @returns {number}
+ */
+function compareByTitle(a, b) {
+  const ta = String(a[APP_CONFIG.titleField] || "");
+  const tb = String(b[APP_CONFIG.titleField] || "");
+  return ta.localeCompare(tb, "ja") || compareByDeadline(a, b);
+}
+
+/** 並び順の value → 比較関数 */
+const SORT_COMPARATORS = Object.freeze({
+  deadline: compareByDeadline,
+  updated: compareByUpdated,
+  title: compareByTitle,
+});
+
+/**
+ * 現在の設定（sortMode・doneLast）で比べる関数を返す。
+ * @returns {(a: RecordItem, b: RecordItem) => number}
+ */
+function getComparator() {
+  const base = SORT_COMPARATORS[sortMode] || compareByDeadline;
+  if (!doneLast) return base;
+  const isDone = r => APP_CONFIG.doneStatuses.includes(r[APP_CONFIG.statusField]);
+  return (a, b) => (isDone(a) - isDone(b)) || base(a, b);
+}
+
+/**
  * 画面に出すレコード（絞り込み・検索・並べ替え済み）を返す。
  * @returns {RecordItem[]}
  */
@@ -250,7 +315,52 @@ function getVisibleRecords() {
   return records
     .filter(r => filterStatus === STATUS_ALL || r[APP_CONFIG.statusField] === filterStatus)
     .filter(r => matchesSearch(r, terms))
-    .sort(compareByDeadline);
+    .sort(getComparator());
+}
+
+/* =====================================================
+   表示設定（並び順）の保存・読み込み
+===================================================== */
+
+/**
+ * 並び順の設定を読み込み、select とチェックボックスに反映する。
+ * @returns {void}
+ */
+function loadViewPrefs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(VIEW_PREFS_STORAGE_KEY) || "{}");
+    if (SORT_MODES.some(m => m.value === saved.sortMode)) sortMode = saved.sortMode;
+    if (typeof saved.doneLast === "boolean") doneLast = saved.doneLast;
+  } catch (e) {
+    console.warn("表示設定の読み込みに失敗しました:", e);
+  }
+  sortSelectEl.value = sortMode;
+  doneLastCheckEl.checked = doneLast;
+}
+
+/**
+ * 並び順の設定を保存する（失敗しても動作は続ける）。
+ * @returns {void}
+ */
+function saveViewPrefs() {
+  try {
+    localStorage.setItem(VIEW_PREFS_STORAGE_KEY, JSON.stringify({ sortMode, doneLast }));
+  } catch (e) {
+    console.warn("表示設定の保存に失敗しました:", e);
+  }
+}
+
+/**
+ * 並び順の select に選択肢を入れる（起動時に1回）。
+ * @returns {void}
+ */
+function buildSortOptions() {
+  SORT_MODES.forEach(m => {
+    const opt = document.createElement("option");
+    opt.value = m.value;
+    opt.textContent = m.label;
+    sortSelectEl.appendChild(opt);
+  });
 }
 
 /* =====================================================
@@ -726,6 +836,18 @@ editDialogEl.addEventListener("click", e => {
   if (e.target === editDialogEl) closeDialog();
 });
 
+sortSelectEl.addEventListener("change", e => {
+  sortMode = e.target.value;
+  saveViewPrefs();
+  render();
+});
+
+doneLastCheckEl.addEventListener("change", e => {
+  doneLast = e.target.checked;
+  saveViewPrefs();
+  render();
+});
+
 searchInputEl.addEventListener("input", e => {
   searchText = e.target.value;
   render();
@@ -737,6 +859,9 @@ searchInputEl.addEventListener("input", e => {
 
 document.title = APP_CONFIG.appTitle;
 appTitleEl.textContent = APP_CONFIG.appTitle;
+document.getElementById("doneLastText").textContent = APP_CONFIG.doneLastLabel || "終わったものを下へ";
 records = RecordStorage.load(APP_CONFIG.storageKey);
 buildFormFields();
+buildSortOptions();
+loadViewPrefs();
 render();
