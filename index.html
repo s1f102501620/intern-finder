@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>インターン管理</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ===== アプリ本体 ===== -->
+  <div class="app">
+
+    <!-- ヘッダー（タイトルは config.js の appTitle で上書きされる） -->
+    <header class="app-header">
+      <h1 id="appTitle" class="app-title">インターン管理</h1>
+      <p id="summaryText" class="summary-text"></p>
+
+      <!-- 用途の切替（選択肢は configs/*.js で登録したプリセットから生成。1つだけなら非表示） -->
+      <div id="presetSwitch" class="preset-switch" hidden>
+        <label for="presetSelect" class="preset-label">用途</label>
+        <select id="presetSelect" class="preset-select"></select>
+      </div>
+
+      <!-- バックアップ（JSON の書き出し・読み込み） -->
+      <div class="backup-actions">
+        <button id="exportBtn" class="backup-btn" type="button">書き出し</button>
+        <button id="importBtn" class="backup-btn" type="button">読み込み</button>
+        <input id="importFileInput" type="file" accept="application/json,.json" hidden />
+      </div>
+    </header>
+
+    <!-- 検索・絞り込み -->
+    <section class="toolbar" aria-label="検索と絞り込み">
+      <label class="sr-only" for="searchInput">キーワード検索</label>
+      <input id="searchInput" class="search-input" type="search" placeholder="キーワードで検索" autocomplete="off" />
+
+      <!-- 並び順（選択肢は app.js の SORT_MODES から生成） -->
+      <div class="sort-row">
+        <label class="sr-only" for="sortSelect">並び順</label>
+        <select id="sortSelect" class="sort-select"></select>
+        <label class="done-last-label">
+          <input id="doneLastCheck" type="checkbox" checked />
+          <span id="doneLastText">終わったものを下へ</span>
+        </label>
+      </div>
+
+      <!-- 状態タブ（config.js の statusField の選択肢から JS が生成） -->
+      <div id="statusTabs" class="status-tabs" role="group" aria-label="状態で絞り込み"></div>
+    </section>
+
+    <!-- 空状態メッセージ -->
+    <p id="emptyHint" class="empty-hint" hidden></p>
+
+    <!-- 一覧（締切が近い順） -->
+    <ul id="recordList" class="record-list"></ul>
+
+  </div><!-- /.app -->
+
+  <!-- 追加ボタン -->
+  <button id="addBtn" class="fab" type="button" aria-label="追加する">
+    <span aria-hidden="true">＋</span>
+  </button>
+
+  <!-- 追加 / 編集ダイアログ（入力欄は config.js の fields から JS が生成） -->
+  <dialog id="editDialog" class="edit-dialog" aria-labelledby="dialogTitle">
+    <form id="editForm" class="edit-form" method="dialog" novalidate>
+      <div class="dialog-header">
+        <h2 id="dialogTitle">追加</h2>
+        <button id="dialogCloseBtn" class="dialog-close" type="button" aria-label="閉じる">×</button>
+      </div>
+
+      <div id="formFields" class="form-fields"></div>
+
+      <p id="formError" class="form-error" role="alert" hidden></p>
+
+      <div class="dialog-actions">
+        <button id="deleteBtn" class="btn btn-danger" type="button" hidden>削除</button>
+        <button id="saveBtn" class="btn btn-primary" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- 読み込み順：設定の仕組み → 用途ごとの設定 → 用途の決定 → 保存処理 → アプリ本体 -->
+  <script src="config.js"></script>
+  <script src="configs/intern.js"></script>
+  <script src="configs/job.js"></script>
+  <script src="configs/event.js"></script>
+  <script src="select-preset.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

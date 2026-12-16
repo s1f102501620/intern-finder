@@ -1,0 +1,62 @@
+# DESIGN — intern-finder
+
+## 目的
+インターン情報（企業名・職種・締切・応募状況・URL・メモ）を登録・検索し、締切が近い順に並べて管理する。
+同じ仕組みで **本選考・説明会/イベント・資格試験** などにも流用できるよう、「何を管理するか」を設定ファイルに分離する。
+
+## 方針
+- vanilla HTML / CSS / JavaScript（フレームワーク・ビルドなし）。GitHub Pages でそのまま公開できる。
+- `index.html` をダブルクリック（file://）でも動くよう、ES Modules は使わず `<script>` を順に読み込む。
+- データはブラウザの localStorage に保存（サーバーなし）。
+- スマホ（360〜430px）を最初から想定したレイアウト。
+
+## ファイル構成と責務
+| ファイル | 役割 | 用途を変えるとき |
+|---|---|---|
+| `config.js` | 設定の型（`AppConfig`）と、プリセットの登録 `registerPreset`・選択 `resolvePreset` | 基本は触らない |
+| `configs/*.js` | 用途ごとの項目定義（intern / job / event） | **用途を足す・変えるときはここ** |
+| `select-preset.js` | 今回の用途を決めて `APP_CONFIG` を作る | 触らない |
+| `storage.js` | localStorage の読み書き `RecordStorage`、id 生成 | 変更不要 |
+| `app.js` | 検索・絞り込み・並べ替え、描画、入力フォーム、操作 | 変更不要 |
+| `style.css` | 見た目（色・余白は `:root` の変数で一元管理） | 色を変えたいときだけ |
+
+## データ構造
+```js
+// localStorage[APP_CONFIG.storageKey] に配列で保存
+{
+  id: "uuid",          // 自動
+  createdAt: 1734400000000, updatedAt: 1734400000000, // 自動（ミリ秒）
+  // ↓ APP_CONFIG.fields の key ごとの値（すべて文字列）
+  company: "株式会社サンプル", role: "Webエンジニア", deadline: "2026-12-20",
+  status: "応募予定", url: "https://...", memo: "..."
+}
+```
+- `field.key` は保存データのキーなので、運用開始後は変更しない（変えるならデータ移行処理を書く）。
+- 形式を変えるときは `storageKey` の末尾 `_v1` を上げる。
+
+## 項目の種類（FieldType）
+`text` / `textarea` / `url`（http/https のみ・一覧でリンク表示） / `date`（YYYY-MM-DD） / `select`（`options` 必須）
+
+## 表示ルール
+- 並び順：締切が近い順 → 締切なしは最後 → 同じ締切なら更新が新しい順。
+- 緊急度（カード左の色）：
+  - `doneStatuses`（応募済み・選考中・内定・見送り・辞退）に含まれる状態 → 灰色（締切を気にしない）
+  - 締切切れ → 赤 / `soonDays`（3日）以内 → 黄 / それ以外 → 緑
+- 検索：`searchable: true` の項目を対象に、空白区切りの AND 検索（大文字小文字を区別しない）。
+- 状態タブ：`statusField` の選択肢 + 「すべて」。件数を表示。
+
+## 流用（プリセット）
+- 用途ごとの設定は `configs/*.js` に置き、`registerPreset({ id, label, config })` で登録する。
+  - `intern`（既定）：インターン。`storageKey` は旧版と同じ `intern_finder_records_v1`（既存データをそのまま表示）。
+  - `job`：本選考。状態は「ES提出前／ES提出済み／Webテスト／一次〜最終面接／内定／お見送り／辞退」、`role` の代わりに `course`。
+  - `event`：説明会・イベント。締切の代わりに「開催日」（`date`）で並べ、項目 `place` を追加。
+- 用途の決め方（`resolvePreset`）：URL の `?preset=` → 前回使った用途（`record_manager_preset_v1`）→ `DEFAULT_PRESET_ID`。
+- 画面の「用途」メニューで切り替えると `?preset=<id>` を付けて読み直す。データは用途ごとに別の `storageKey` なので混ざらない。
+- 新しい用途を足す：`configs/<id>.js` を作って `registerPreset` → `index.html` の `select-preset.js` より前に `<script>` を足す。
+
+## 今後の機能候補（優先順は PROGRESS.md）
+1. JSON エクスポート / インポート（機種変更・バックアップ用）
+2. 並び順の切替（締切順／更新順／企業名順）と「終わったものを下に回す」オプション
+3. 締切のカレンダー表示 or 今週締切のまとめ
+4. ~~設定プリセットの切替~~（対応済み）
+5. 状態の変更履歴（いつ応募したか）
