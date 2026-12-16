@@ -5,7 +5,8 @@
  * このファイルには「インターン」固有の処理を書かない。
  *
  * 依存（index.html で先に読み込む）:
- *   - APP_CONFIG    (config.js)
+ *   - APP_CONFIG / APP_PRESET (select-preset.js)
+ *   - APP_CONFIG_PRESETS / PRESET_QUERY_PARAM / PRESET_STORAGE_KEY (config.js)
  *   - RecordStorage (storage.js)
  */
 
@@ -118,6 +119,9 @@ const toastContainerEl = document.getElementById("toastContainer");
 const exportBtnEl       = document.getElementById("exportBtn");
 const importBtnEl       = document.getElementById("importBtn");
 const importFileInputEl = document.getElementById("importFileInput");
+
+const presetSwitchEl    = document.getElementById("presetSwitch");
+const presetSelectEl    = document.getElementById("presetSelect");
 
 /* =====================================================
    ユーティリティ（設定・日付）
@@ -852,8 +856,50 @@ async function handleImportFile(e) {
 }
 
 /* =====================================================
+   用途（プリセット）の切替
+===================================================== */
+
+/**
+ * 用途の切替メニューを作る。プリセットが1つだけなら出さない。
+ * @returns {void}
+ */
+function buildPresetSwitch() {
+  if (APP_CONFIG_PRESETS.length < 2) {
+    presetSwitchEl.hidden = true;
+    return;
+  }
+  presetSelectEl.innerHTML = "";
+  APP_CONFIG_PRESETS.forEach(preset => {
+    const opt = document.createElement("option");
+    opt.value = preset.id;
+    opt.textContent = preset.label;
+    presetSelectEl.appendChild(opt);
+  });
+  presetSelectEl.value = APP_PRESET.id;
+  presetSwitchEl.hidden = false;
+}
+
+/**
+ * 用途を切り替える。設定は読み込み時に決まる定数なので、URL を変えて読み直す。
+ * データは用途ごとに別の storageKey に保存されているので混ざらない。
+ * @param {string} presetId
+ * @returns {void}
+ */
+function switchPreset(presetId) {
+  if (presetId === APP_PRESET.id) return;
+  try {
+    localStorage.setItem(PRESET_STORAGE_KEY, presetId);
+  } catch (e) { /* 保存できなくても URL で切り替わる */ }
+  const url = new URL(window.location.href);
+  url.searchParams.set(PRESET_QUERY_PARAM, presetId);
+  window.location.href = url.toString();
+}
+
+/* =====================================================
    イベントリスナー
 ===================================================== */
+
+presetSelectEl.addEventListener("change", e => switchPreset(e.target.value));
 
 exportBtnEl.addEventListener("click", handleExport);
 importBtnEl.addEventListener("click", () => importFileInputEl.click());
@@ -901,6 +947,7 @@ document.title = APP_CONFIG.appTitle;
 appTitleEl.textContent = APP_CONFIG.appTitle;
 document.getElementById("doneLastText").textContent = APP_CONFIG.doneLastLabel || "終わったものを下へ";
 records = RecordStorage.load(APP_CONFIG.storageKey);
+buildPresetSwitch();
 buildFormFields();
 buildSortOptions();
 loadViewPrefs();

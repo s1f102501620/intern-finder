@@ -62,3 +62,20 @@
 2. 設定プリセットの切替（`configs/intern.js`・`configs/event.js` を用意し、index.html の読み込みを差し替えるだけで使えるように）。
 3. 状態タブの横スクロールに気づきにくいので、右端にフェード表示を付ける。
 4. 締切が近いものの件数をタイトル横のバッジにも表示（ブラウザのタブ名 `document.title` にも「(2)」など）。
+
+## 2026-12-17 (木) 01:50頃 JST — 用途（プリセット）の切替
+
+### 今回やったこと
+- 設定を **プリセット** 方式に変更。`configs/intern.js`（既定）・`configs/job.js`（本選考）・`configs/event.js`（説明会・イベント）を追加。
+  - `config.js` は型定義と `registerPreset()` / `resolvePreset()` だけに。`select-preset.js` が今回の用途を決めて `APP_CONFIG` を作る（app.js / storage.js は変更最小限）。
+  - 用途の決め方：URL の `?preset=` → 前回使った用途（localStorage `record_manager_preset_v1`）→ `DEFAULT_PRESET_ID`（intern）。不明な ID は無視。
+  - ヘッダーに「用途」メニュー。切り替えると `?preset=<id>` を付けて読み直す。プリセットが1つなら非表示。
+  - インターンの `storageKey` は旧版と同じなので、既存データはそのまま見える。用途ごとにデータ・並び順設定は別保存。
+- README・DESIGN.md を更新。
+- 確認：Playwright（360px）で、旧データの表示、イベントへの切替（フォーム項目が変わる）、パラメータなしで前回の用途を復元、`?preset=job`、不明 ID、インターンに戻って旧データ表示を確認。JS エラー・警告なし、横はみ出しなし。
+
+### 次にやること（具体的に）
+1. GitHub Pages を有効化（Settings → Pages → main / root）して README にデモ URL を追記（※ユーザー操作が必要）。
+2. 状態タブの横スクロールに気づきにくいので、右端にフェード表示を付ける（スクロール位置が右端なら消す）。
+3. 締切が近いものの件数をブラウザのタブ名 `document.title` にも「(2) インターン管理」のように表示。
+4. 書き出しファイルに `presetId` を含め、別の用途のファイルを読み込もうとしたら「◯◯用のファイルです」と案内する。

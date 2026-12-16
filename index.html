@@ -16,6 +16,12 @@
       <h1 id="appTitle" class="app-title">インターン管理</h1>
       <p id="summaryText" class="summary-text"></p>
 
+      <!-- 用途の切替（選択肢は configs/*.js で登録したプリセットから生成。1つだけなら非表示） -->
+      <div id="presetSwitch" class="preset-switch" hidden>
+        <label for="presetSelect" class="preset-label">用途</label>
+        <select id="presetSelect" class="preset-select"></select>
+      </div>
+
       <!-- バックアップ（JSON の書き出し・読み込み） -->
       <div class="backup-actions">
         <button id="exportBtn" class="backup-btn" type="button">書き出し</button>
@@ -78,8 +84,12 @@
   <!-- Toast -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <!-- 読み込み順：設定 → 保存処理 → アプリ本体 -->
+  <!-- 読み込み順：設定の仕組み → 用途ごとの設定 → 用途の決定 → 保存処理 → アプリ本体 -->
   <script src="config.js"></script>
+  <script src="configs/intern.js"></script>
+  <script src="configs/job.js"></script>
+  <script src="configs/event.js"></script>
+  <script src="select-preset.js"></script>
   <script src="storage.js"></script>
   <script src="app.js"></script>
 </body>

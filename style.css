@@ -100,6 +100,31 @@ body {
 .backup-btn:hover { color: var(--accent); border-color: var(--accent); }
 .backup-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
+/* 用途（プリセット）の切替 */
+.preset-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.preset-switch[hidden] { display: none; }
+.preset-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.preset-select {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px; /* iOS のズーム防止 */
+  font-weight: 700;
+}
+.preset-select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
 /* =====================================================
    検索・状態タブ
 ===================================================== */

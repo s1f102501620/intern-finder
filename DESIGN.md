@@ -43,13 +43,18 @@
 - 検索：`searchable: true` の項目を対象に、空白区切りの AND 検索（大文字小文字を区別しない）。
 - 状態タブ：`statusField` の選択肢 + 「すべて」。件数を表示。
 
-## 流用例（config.js の書き換えイメージ）
-- 本選考：`status` の選択肢を「ES提出前／ES提出済み／Webテスト／一次面接／…／内定」に、`role` を「コース」に。
-- イベント管理：`deadline` を「開催日」、`status` を「参加予定／申込済み／参加済み／不参加」に、項目 `place`（text）を追加。
+## 流用（プリセット）
+- 用途ごとの設定は `configs/*.js` に置き、`registerPreset({ id, label, config })` で登録する。
+  - `intern`（既定）：インターン。`storageKey` は旧版と同じ `intern_finder_records_v1`（既存データをそのまま表示）。
+  - `job`：本選考。状態は「ES提出前／ES提出済み／Webテスト／一次〜最終面接／内定／お見送り／辞退」、`role` の代わりに `course`。
+  - `event`：説明会・イベント。締切の代わりに「開催日」（`date`）で並べ、項目 `place` を追加。
+- 用途の決め方（`resolvePreset`）：URL の `?preset=` → 前回使った用途（`record_manager_preset_v1`）→ `DEFAULT_PRESET_ID`。
+- 画面の「用途」メニューで切り替えると `?preset=<id>` を付けて読み直す。データは用途ごとに別の `storageKey` なので混ざらない。
+- 新しい用途を足す：`configs/<id>.js` を作って `registerPreset` → `index.html` の `select-preset.js` より前に `<script>` を足す。
 
 ## 今後の機能候補（優先順は PROGRESS.md）
 1. JSON エクスポート / インポート（機種変更・バックアップ用）
 2. 並び順の切替（締切順／更新順／企業名順）と「終わったものを下に回す」オプション
 3. 締切のカレンダー表示 or 今週締切のまとめ
-4. 設定プリセットの切替（`configs/intern.js`, `configs/event.js` を用意して index.html で選ぶ）
+4. ~~設定プリセットの切替~~（対応済み）
 5. 状態の変更履歴（いつ応募したか）

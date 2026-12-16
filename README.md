@@ -17,13 +17,18 @@
 
 ## 他の用途に使う
 
-`config.js` の `APP_CONFIG` だけを書き換えると、本選考やイベント管理などにも使えます。詳しくは [DESIGN.md](DESIGN.md)。
+画面左上の **「用途」** で「インターン／本選考／イベント」を切り替えられます（データは用途ごとに別保存）。
+URL で直接指定することもできます（例：`index.html?preset=event`）。
+
+新しい用途を足すときは `configs/` にファイルを1つ作って `registerPreset()` を呼び、`index.html` に `<script>` を1行足します。詳しくは [DESIGN.md](DESIGN.md)。
 
 ## ファイル構成
 
 ```
 index.html   画面の骨組み
-config.js    項目定義（用途を変えるときはここだけ編集）
+config.js         設定の型とプリセット（用途）の登録・選択の仕組み
+configs/*.js      用途ごとの項目定義（intern / job / event）
+select-preset.js  今回使う用途を決めて APP_CONFIG を作る
 storage.js   localStorage への保存・読み込み
 app.js       検索・並べ替え・描画・入力フォーム
 style.css    見た目（色・余白は :root の変数で一元管理）

@@ -1,12 +1,16 @@
 /**
  * @file config.js
- * アプリの「項目定義」と表示設定。
+ * 設定（項目定義）の型と、「プリセット」の登録・選択の仕組み。
  *
- * このファイルだけを書き換えれば、インターン管理以外
- * （本選考・イベント・読書記録など）にも流用できる。
- * app.js / storage.js はこのファイルの中身に依存しない汎用コード。
+ * 用途ごとの設定本体は configs/ フォルダにある（intern.js / job.js / event.js）。
+ * 新しい用途を足すときは configs/ にファイルを1つ作って registerPreset() を呼び、
+ * index.html に <script> を1行足すだけでよい。
+ * app.js / storage.js はどの用途かを知らない汎用コード。
  *
- * ES Modules を使わずグローバル変数 APP_CONFIG で公開しているのは、
+ * 読み込み順（index.html）:
+ *   config.js → configs/*.js（registerPreset）→ select-preset.js（APP_CONFIG を決める）→ storage.js → app.js
+ *
+ * ES Modules を使わずグローバル変数で公開しているのは、
  * index.html をダブルクリック（file://）で開いても動かせるようにするため。
  */
 
@@ -54,32 +58,69 @@
  */
 
 /* =====================================================
-   設定本体（インターン管理用）
+   プリセットの登録・選択
 ===================================================== */
 
-/** @type {AppConfig} */
-const APP_CONFIG = Object.freeze({
-  appTitle: "インターン管理",
-  itemName: "インターン",
-  storageKey: "intern_finder_records_v1",
+/**
+ * 1つの用途（プリセット）。
+ * @typedef {Object} Preset
+ * @property {string}    id     - URL の ?preset= に使う英数字の ID
+ * @property {string}    label  - 切替メニューに出す名前
+ * @property {AppConfig} config - 設定本体
+ */
 
-  titleField: "company",
-  subtitleField: "role",
-  deadlineField: "deadline",
-  statusField: "status",
-  doneStatuses: ["応募済み", "選考中", "内定", "見送り", "辞退"],
-  doneLastLabel: "応募済みなどを下へ",
-  soonDays: 3,
+/** 用途を URL で指定するときのクエリ名（例: index.html?preset=event） */
+const PRESET_QUERY_PARAM = "preset";
 
-  fields: [
-    { key: "company",  label: "企業名", type: "text",     required: true,  placeholder: "例：株式会社サンプル", searchable: true, showInCard: true },
-    { key: "role",     label: "職種",   type: "text",     required: false, placeholder: "例：Webエンジニア（5days）", searchable: true, showInCard: true },
-    { key: "deadline", label: "締切",   type: "date",     required: false, showInCard: true },
-    {
-      key: "status", label: "応募状況", type: "select", required: true, showInCard: true,
-      options: ["気になる", "応募予定", "応募済み", "選考中", "内定", "見送り", "辞退"],
-    },
-    { key: "url",      label: "URL",    type: "url",      required: false, placeholder: "https://", showInCard: true },
-    { key: "memo",     label: "メモ",   type: "textarea", required: false, placeholder: "選考フロー、ES の設問など", searchable: true, showInCard: true },
-  ],
-});
+/** 最後に使った用途を覚えておく localStorage キー（全用途で共通） */
+const PRESET_STORAGE_KEY = "record_manager_preset_v1";
+
+/** どれも指定されていないときに使う用途の ID */
+const DEFAULT_PRESET_ID = "intern";
+
+/**
+ * 登録済みのプリセット（configs/*.js が registerPreset で追加する）。
+ * @type {Preset[]}
+ */
+const APP_CONFIG_PRESETS = [];
+
+/**
+ * プリセットを登録する。configs/*.js から呼ぶ。
+ * @param {Preset} preset
+ * @returns {void}
+ */
+function registerPreset(preset) {
+  if (APP_CONFIG_PRESETS.some(p => p.id === preset.id)) {
+    console.warn(`プリセット ID が重複しています: ${preset.id}`);
+    return;
+  }
+  APP_CONFIG_PRESETS.push(Object.freeze({ ...preset, config: Object.freeze(preset.config) }));
+}
+
+/**
+ * 使う用途を決める。優先順：URL の ?preset= → 前回使った用途 → DEFAULT_PRESET_ID → 最初に登録されたもの。
+ * 決まった用途は次回のために localStorage に覚えておく。
+ * @returns {Preset}
+ */
+function resolvePreset() {
+  const findById = id => APP_CONFIG_PRESETS.find(p => p.id === id);
+
+  let fromUrl = null;
+  try {
+    fromUrl = new URLSearchParams(window.location.search).get(PRESET_QUERY_PARAM);
+  } catch (e) { /* 古いブラウザなどでは無視 */ }
+
+  let fromStorage = null;
+  try {
+    fromStorage = localStorage.getItem(PRESET_STORAGE_KEY);
+  } catch (e) { /* プライベートモード等では無視 */ }
+
+  const preset =
+    findById(fromUrl) || findById(fromStorage) || findById(DEFAULT_PRESET_ID) || APP_CONFIG_PRESETS[0];
+
+  try {
+    localStorage.setItem(PRESET_STORAGE_KEY, preset.id);
+  } catch (e) { /* 保存できなくても動作は続ける */ }
+
+  return preset;
+}
