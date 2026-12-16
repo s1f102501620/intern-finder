@@ -295,15 +295,32 @@ body {
   min-width: 0;
   word-break: break-all;
 }
-.card-row--textarea dd {
+.card-row--textarea dd { word-break: break-word; }
+
+/* 長いメモは3行で省略（app.js の TEXTAREA_PREVIEW_LINES と揃える） */
+.clamp-text {
   white-space: pre-wrap;
-  word-break: break-word;
-  /* 長いメモは3行で省略 */
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.clamp-text.is-expanded {
+  display: block;
+  overflow: visible;
+}
+
+.expand-btn {
+  margin-top: 2px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.expand-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .card-row a { color: var(--accent); }
 
 /* =====================================================

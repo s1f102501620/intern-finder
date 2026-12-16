@@ -48,6 +48,12 @@ const SORT_MODES = Object.freeze([
 /** 既定の並び順 */
 const DEFAULT_SORT_MODE = "deadline";
 
+/** 複数行テキストをカードで省略表示する行数（style.css の -webkit-line-clamp と揃える） */
+const TEXTAREA_PREVIEW_LINES = 3;
+
+/** これより長い複数行テキストには「もっと見る」ボタンを付ける（文字数の目安） */
+const TEXTAREA_PREVIEW_MAX_CHARS = 80;
+
 /** 検索ボックスのキーワード区切り（半角・全角スペース） */
 const SEARCH_SPLIT_PATTERN = /[\s　]+/;
 
@@ -408,6 +414,34 @@ function renderStatusTabs() {
 ===================================================== */
 
 /**
+ * 省略表示だと隠れてしまいそうな長さか（行数または文字数で判定）。
+ * @param {string} text
+ * @returns {boolean}
+ */
+function isLongText(text) {
+  return text.split("\n").length > TEXTAREA_PREVIEW_LINES || text.length > TEXTAREA_PREVIEW_MAX_CHARS;
+}
+
+/**
+ * 省略表示の「もっと見る / 閉じる」切替ボタンを作る。
+ * @param {HTMLElement} textEl - 省略表示している要素（.clamp-text）
+ * @returns {HTMLButtonElement}
+ */
+function buildExpandButton(textEl) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "expand-btn";
+  btn.textContent = "もっと見る";
+  btn.setAttribute("aria-expanded", "false");
+  btn.addEventListener("click", () => {
+    const expanded = textEl.classList.toggle("is-expanded");
+    btn.textContent = expanded ? "閉じる" : "もっと見る";
+    btn.setAttribute("aria-expanded", String(expanded));
+  });
+  return btn;
+}
+
+/**
  * カード内の「項目名: 値」1行を作る。値の表示は項目の type に合わせる。
  * @param {FieldDef} field
  * @param {string} value
@@ -430,6 +464,12 @@ function buildFieldRow(field, value) {
     dd.appendChild(a);
   } else if (field.type === "date") {
     dd.textContent = formatDate(value);
+  } else if (field.type === "textarea") {
+    const textEl = document.createElement("div");
+    textEl.className = "clamp-text";
+    textEl.textContent = value;
+    dd.appendChild(textEl);
+    if (isLongText(value)) dd.appendChild(buildExpandButton(textEl));
   } else {
     dd.textContent = value;
   }
