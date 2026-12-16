@@ -13,7 +13,9 @@
 ## ファイル構成と責務
 | ファイル | 役割 | 用途を変えるとき |
 |---|---|---|
-| `config.js` | 項目定義 `APP_CONFIG`（項目の種類・必須・選択肢、見出し/締切/状態に使う項目、保存キー） | **ここだけ書き換える** |
+| `config.js` | 設定の型（`AppConfig`）と、プリセットの登録 `registerPreset`・選択 `resolvePreset` | 基本は触らない |
+| `configs/*.js` | 用途ごとの項目定義（intern / job / event） | **用途を足す・変えるときはここ** |
+| `select-preset.js` | 今回の用途を決めて `APP_CONFIG` を作る | 触らない |
 | `storage.js` | localStorage の読み書き `RecordStorage`、id 生成 | 変更不要 |
 | `app.js` | 検索・絞り込み・並べ替え、描画、入力フォーム、操作 | 変更不要 |
 | `style.css` | 見た目（色・余白は `:root` の変数で一元管理） | 色を変えたいときだけ |
