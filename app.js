@@ -76,6 +76,15 @@ const UPCOMING_MAX_ITEMS = 10;
 /** まとめのチップから移動したカードを強調表示しておく時間 */
 const CARD_HIGHLIGHT_MS = 1600;
 
+/** カレンダーの曜日見出し（日曜始まり。Date.getDay() の順） */
+const CALENDAR_WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+/** カレンダーの1か月分のマス数（6週 × 7日。月によって行数が変わってガタつかないよう固定） */
+const CALENDAR_CELL_COUNT = 42;
+
+/** 日付で絞り込んでいないときの値 */
+const DATE_FILTER_NONE = "";
+
 /**
  * 締切の緊急度。CSS クラス名 `is-<値>` にも使う。
  * @readonly
@@ -109,6 +118,15 @@ let doneLast = true;
 
 /** 編集中レコードの id（新規追加なら null） */
 let editingId = null;
+
+/** カレンダーで選んだ締切日（"YYYY-MM-DD"）。DATE_FILTER_NONE なら日付で絞り込まない */
+let dateFilter = DATE_FILTER_NONE;
+
+/** カレンダーに表示している月の1日（00:00） */
+let calendarMonth = (() => { const d = getToday(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+
+/** カレンダーを開いているか（表示設定として保存する） */
+let calendarOpen = false;
 
 /* =====================================================
    DOM 参照
@@ -144,6 +162,16 @@ const importFileInputEl = document.getElementById("importFileInput");
 const presetSwitchEl    = document.getElementById("presetSwitch");
 const presetSelectEl    = document.getElementById("presetSelect");
 
+const calendarToggleBtnEl  = document.getElementById("calendarToggleBtn");
+const calendarPanelEl      = document.getElementById("calendarPanel");
+const calendarPrevBtnEl    = document.getElementById("calendarPrevBtn");
+const calendarNextBtnEl    = document.getElementById("calendarNextBtn");
+const calendarMonthLabelEl = document.getElementById("calendarMonthLabel");
+const calendarGridEl       = document.getElementById("calendarGrid");
+const dateFilterBarEl      = document.getElementById("dateFilterBar");
+const dateFilterTextEl     = document.getElementById("dateFilterText");
+const dateFilterClearBtnEl = document.getElementById("dateFilterClearBtn");
+
 /* =====================================================
    ユーティリティ（設定・日付）
 ===================================================== */
@@ -177,6 +205,16 @@ function parseDateStr(s) {
   const [y, m, d] = s.split("-").map(Number);
   if (!y || !m || !d) return null;
   return new Date(y, m - 1, d);
+}
+
+/**
+ * Date → "YYYY-MM-DD"（ローカル時刻）。
+ * @param {Date} date
+ * @returns {string}
+ */
+function toDateStr(date) {
+  const pad = n => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /**
@@ -342,11 +380,21 @@ function getComparator() {
  * @returns {RecordItem[]}
  */
 function getVisibleRecords() {
+  return getRecordsIgnoringDate()
+    .filter(r => dateFilter === DATE_FILTER_NONE || r[APP_CONFIG.deadlineField] === dateFilter)
+    .sort(getComparator());
+}
+
+/**
+ * 状態タブ・検索だけを適用したレコード（日付の絞り込みはしない、並べ替えもしない）。
+ * カレンダーの件数表示に使う（日付を選んでも他の日の点が消えないように）。
+ * @returns {RecordItem[]}
+ */
+function getRecordsIgnoringDate() {
   const terms = searchText.trim().toLowerCase().split(SEARCH_SPLIT_PATTERN).filter(Boolean);
   return records
     .filter(r => filterStatus === STATUS_ALL || r[APP_CONFIG.statusField] === filterStatus)
-    .filter(r => matchesSearch(r, terms))
-    .sort(getComparator());
+    .filter(r => matchesSearch(r, terms));
 }
 
 /* =====================================================
@@ -362,6 +410,7 @@ function loadViewPrefs() {
     const saved = JSON.parse(localStorage.getItem(VIEW_PREFS_STORAGE_KEY) || "{}");
     if (SORT_MODES.some(m => m.value === saved.sortMode)) sortMode = saved.sortMode;
     if (typeof saved.doneLast === "boolean") doneLast = saved.doneLast;
+    if (typeof saved.calendarOpen === "boolean") calendarOpen = saved.calendarOpen;
   } catch (e) {
     console.warn("表示設定の読み込みに失敗しました:", e);
   }
@@ -375,7 +424,7 @@ function loadViewPrefs() {
  */
 function saveViewPrefs() {
   try {
-    localStorage.setItem(VIEW_PREFS_STORAGE_KEY, JSON.stringify({ sortMode, doneLast }));
+    localStorage.setItem(VIEW_PREFS_STORAGE_KEY, JSON.stringify({ sortMode, doneLast, calendarOpen }));
   } catch (e) {
     console.warn("表示設定の保存に失敗しました:", e);
   }
@@ -732,6 +781,8 @@ function updateDocumentTitle(soonCount) {
 function render() {
   renderStatusTabs();
   renderUpcoming();
+  renderCalendar();
+  renderDateFilterBar();
 
   const visible = getVisibleRecords();
 
@@ -745,12 +796,146 @@ function render() {
   if (records.length === 0) {
     emptyHintEl.textContent = `まだ${APP_CONFIG.itemName}がありません。右下の ＋ から追加してください。`;
   } else if (visible.length === 0) {
-    emptyHintEl.textContent = "条件に合うものがありません。";
+    emptyHintEl.textContent = dateFilter !== DATE_FILTER_NONE
+      ? `${formatDate(dateFilter)} の${getField(APP_CONFIG.deadlineField).label}はありません。`
+      : "条件に合うものがありません。";
   }
   emptyHintEl.hidden = visible.length > 0;
 
   recordListEl.innerHTML = "";
   visible.forEach(r => recordListEl.appendChild(buildCard(r)));
+}
+
+/* =====================================================
+   描画 ── 締切カレンダー
+===================================================== */
+
+/**
+ * 締切日ごとの件数と、その日の一番急ぎの緊急度をまとめる。
+ * @param {RecordItem[]} list
+ * @returns {Map<string, {count: number, urgency: string}>} キーは "YYYY-MM-DD"
+ */
+function countByDeadline(list) {
+  /** 緊急度の強さ（大きいほど目立たせる） */
+  const rank = { [URGENCY.DONE]: 0, [URGENCY.NORMAL]: 1, [URGENCY.SOON]: 2, [URGENCY.OVERDUE]: 3 };
+  const map = new Map();
+  list.forEach(r => {
+    const key = r[APP_CONFIG.deadlineField];
+    if (!parseDateStr(key)) return;
+    const urgency = getUrgency(r);
+    const cur = map.get(key);
+    if (!cur) {
+      map.set(key, { count: 1, urgency });
+      return;
+    }
+    cur.count += 1;
+    if (rank[urgency] > rank[cur.urgency]) cur.urgency = urgency;
+  });
+  return map;
+}
+
+/**
+ * 月表示のカレンダーを描画する。閉じているときは何もしない。
+ * 締切がある日は件数の点を出し、押すとその日の分だけ一覧に表示する。
+ * @returns {void}
+ */
+function renderCalendar() {
+  calendarPanelEl.hidden = !calendarOpen;
+  calendarToggleBtnEl.setAttribute("aria-expanded", String(calendarOpen));
+  if (!calendarOpen) return;
+
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+  calendarMonthLabelEl.textContent = `${year}年${month + 1}月`;
+
+  const counts = countByDeadline(getRecordsIgnoringDate());
+  const todayStr = toDateStr(getToday());
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const deadlineLabel = getField(APP_CONFIG.deadlineField).label;
+
+  calendarGridEl.innerHTML = "";
+  CALENDAR_WEEKDAYS.forEach((w, i) => {
+    const head = document.createElement("div");
+    head.className = "calendar-weekday" + (i === 0 ? " is-sun" : i === 6 ? " is-sat" : "");
+    head.textContent = w;
+    calendarGridEl.appendChild(head);
+  });
+
+  for (let i = 0; i < CALENDAR_CELL_COUNT; i++) {
+    const date = new Date(year, month, 1 - firstWeekday + i);
+    const dateStr = toDateStr(date);
+    const info = counts.get(dateStr);
+
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "calendar-day";
+    cell.dataset.date = dateStr;
+    if (date.getMonth() !== month) cell.classList.add("is-other-month");
+    if (dateStr === todayStr) cell.classList.add("is-today");
+    if (dateStr === dateFilter) cell.classList.add("is-selected");
+    cell.setAttribute("aria-pressed", String(dateStr === dateFilter));
+
+    const num = document.createElement("span");
+    num.className = "calendar-day-num";
+    num.textContent = date.getDate();
+    cell.appendChild(num);
+
+    if (info) {
+      const dot = document.createElement("span");
+      dot.className = `calendar-dot is-${info.urgency}`;
+      dot.textContent = info.count;
+      cell.appendChild(dot);
+      cell.setAttribute("aria-label", `${formatDate(dateStr)} ${deadlineLabel} ${info.count}件`);
+    } else {
+      cell.disabled = dateStr !== dateFilter; // 何もない日は押せない（選択中なら解除のため押せる）
+      cell.setAttribute("aria-label", formatDate(dateStr));
+    }
+    calendarGridEl.appendChild(cell);
+  }
+}
+
+/**
+ * 「◯/◯ の締切だけ表示中」バーを描画する。
+ * @returns {void}
+ */
+function renderDateFilterBar() {
+  dateFilterBarEl.hidden = dateFilter === DATE_FILTER_NONE;
+  if (dateFilter === DATE_FILTER_NONE) return;
+  dateFilterTextEl.textContent = `${formatDate(dateFilter)} の${getField(APP_CONFIG.deadlineField).label}だけ表示中`;
+}
+
+/**
+ * カレンダーの日付が押されたら、その日で絞り込む（同じ日をもう一度押すと解除）。
+ * カレンダーは描き直しのたびに作り直すので、親の calendarGridEl で受け取る（イベント委譲）。
+ * @param {MouseEvent} event
+ * @returns {void}
+ */
+function handleCalendarDayClick(event) {
+  const cell = event.target.closest(".calendar-day");
+  if (!cell || cell.disabled) return;
+  dateFilter = cell.dataset.date === dateFilter ? DATE_FILTER_NONE : cell.dataset.date;
+  render();
+}
+
+/**
+ * カレンダーの表示月を前後に動かす。
+ * @param {number} delta - -1 で前の月、+1 で次の月
+ * @returns {void}
+ */
+function shiftCalendarMonth(delta) {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + delta, 1);
+  renderCalendar();
+}
+
+/**
+ * カレンダーを開閉する。閉じたときは日付の絞り込みも解除する。
+ * @returns {void}
+ */
+function toggleCalendar() {
+  calendarOpen = !calendarOpen;
+  if (!calendarOpen) dateFilter = DATE_FILTER_NONE;
+  saveViewPrefs();
+  render();
 }
 
 /* =====================================================
@@ -1153,6 +1338,15 @@ doneLastCheckEl.addEventListener("change", e => {
 
 searchInputEl.addEventListener("input", e => {
   searchText = e.target.value;
+  render();
+});
+
+calendarToggleBtnEl.addEventListener("click", toggleCalendar);
+calendarPrevBtnEl.addEventListener("click", () => shiftCalendarMonth(-1));
+calendarNextBtnEl.addEventListener("click", () => shiftCalendarMonth(1));
+calendarGridEl.addEventListener("click", handleCalendarDayClick);
+dateFilterClearBtnEl.addEventListener("click", () => {
+  dateFilter = DATE_FILTER_NONE;
   render();
 });
 
