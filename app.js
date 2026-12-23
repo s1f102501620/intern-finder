@@ -1105,6 +1105,20 @@ searchInputEl.addEventListener("input", e => {
 statusTabsEl.addEventListener("scroll", updateStatusTabsFade, { passive: true });
 window.addEventListener("resize", updateStatusTabsFade);
 
+// 画面に戻ったとき：別タブでの変更を読み直し、日付が変わっていれば「あと◯日」・まとめ・タブ名を今日基準に
+document.addEventListener("visibilitychange", handleVisibilityChange);
+
+/**
+ * タブ・アプリが表示に戻ったら、保存データを読み直して描き直す。
+ * 編集ダイアログを開いている間は、入力中の内容と食い違わないよう何もしない。
+ * @returns {void}
+ */
+function handleVisibilityChange() {
+  if (document.visibilityState !== "visible" || editDialogEl.open) return;
+  records = RecordStorage.load(APP_CONFIG.storageKey);
+  render();
+}
+
 /* =====================================================
    初期化
 ===================================================== */
