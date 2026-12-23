@@ -1051,12 +1051,24 @@ function openDialog(record = null) {
     if (record) {
       input.value = record[f.key] || "";
     } else {
-      input.value = f.type === "select" ? f.options[0] : "";
+      input.value = getDefaultFieldValue(f);
     }
   });
 
   editDialogEl.showModal();
   editFormEl.elements[APP_CONFIG.fields[0].key].focus();
+}
+
+/**
+ * 新規追加のときの入力欄の初期値。
+ * select は最初の選択肢、締切はカレンダーで日付を選んでいればその日付、それ以外は空。
+ * @param {FieldDef} field
+ * @returns {string}
+ */
+function getDefaultFieldValue(field) {
+  if (field.type === "select") return field.options[0];
+  if (field.key === APP_CONFIG.deadlineField && dateFilter !== DATE_FILTER_NONE) return dateFilter;
+  return "";
 }
 
 /**
