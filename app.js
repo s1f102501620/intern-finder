@@ -26,6 +26,12 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** URL として受け付ける形式（http/https のみ） */
 const URL_PATTERN = /^https?:\/\/\S+$/i;
 
+/** カードの URL 表示で、ドメインの後ろに付けるパスの最大文字数（超えたら … で省略） */
+const URL_LABEL_MAX_PATH_CHARS = 16;
+
+/** 省略した印 */
+const ELLIPSIS = "…";
+
 /** 書き出しファイルの形式名（読み込み時の確認に使う） */
 const EXPORT_FORMAT = "record-manager-backup";
 
@@ -477,6 +483,32 @@ function buildExpandButton(textEl) {
 }
 
 /**
+ * カードに出す URL の短い表記を作る。
+ * 「www.」と末尾の「/」を省いたドメイン＋短く切ったパスにする
+ * （例: https://www.example.co.jp/recruit/intern/2027/detail?id=1 → example.co.jp/recruit/intern/…）。
+ * URL として解釈できなければ、元の文字列をそのまま返す。
+ * @param {string} value - URL_PATTERN を満たす文字列
+ * @returns {string}
+ */
+function formatUrlLabel(value) {
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch (e) {
+    return value;
+  }
+  const host = parsed.hostname.replace(/^www\./i, "");
+  let rest = `${parsed.pathname}${parsed.search}`.replace(/\/$/, "");
+  try {
+    rest = decodeURI(rest); // 日本語のパスを %E3… ではなく読める形に
+  } catch (e) { /* 壊れたエスケープはそのまま */ }
+  if (rest.length > URL_LABEL_MAX_PATH_CHARS) {
+    rest = rest.slice(0, URL_LABEL_MAX_PATH_CHARS) + ELLIPSIS;
+  }
+  return host + rest;
+}
+
+/**
  * カード内の「項目名: 値」1行を作る。値の表示は項目の type に合わせる。
  * @param {FieldDef} field
  * @param {string} value
@@ -495,7 +527,8 @@ function buildFieldRow(field, value) {
     a.href = value;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
-    a.textContent = value;
+    a.textContent = formatUrlLabel(value);
+    a.title = value; // 長押し・マウスオーバーで全体を確認できるように
     dd.appendChild(a);
   } else if (field.type === "date") {
     dd.textContent = formatDate(value);
