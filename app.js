@@ -29,6 +29,9 @@ const URL_PATTERN = /^https?:\/\/\S+$/i;
 /** カードの URL 表示で、ドメインの後ろに付けるパスの最大文字数（超えたら … で省略） */
 const URL_LABEL_MAX_PATH_CHARS = 16;
 
+/** 文章の中から最初の URL を探す形式（共有メニューの「タイトル＋URL」などから取り出す） */
+const URL_IN_TEXT_PATTERN = /https?:\/\/[^\s"'<>（）「」、。]+/i;
+
 /** 省略した印 */
 const ELLIPSIS = "…";
 
@@ -796,6 +799,10 @@ function buildFormFields() {
     input.id = `field-${field.key}`;
     input.name = field.key;
     if (field.placeholder) input.placeholder = field.placeholder;
+    if (field.type === "url") {
+      // 「タイトル https://…」のような貼り付けは、入力欄を離れたときに URL だけにする
+      input.addEventListener("blur", () => { input.value = normalizeUrlInput(input.value); });
+    }
 
     wrap.append(label, input);
     formFieldsEl.appendChild(wrap);
@@ -803,13 +810,27 @@ function buildFormFields() {
 }
 
 /**
- * フォームの入力値を {key: 値} で取り出す（前後の空白は除く）。
+ * URL 欄の入力を整える。前後の空白を除き、URL そのものでなければ文中の最初の URL を取り出す。
+ * URL が見つからなければ（空白を除いた）入力をそのまま返し、validate() でエラーにする。
+ * @param {string} text
+ * @returns {string}
+ */
+function normalizeUrlInput(text) {
+  const trimmed = text.trim();
+  if (!trimmed || URL_PATTERN.test(trimmed)) return trimmed;
+  const found = trimmed.match(URL_IN_TEXT_PATTERN);
+  return found ? found[0] : trimmed;
+}
+
+/**
+ * フォームの入力値を {key: 値} で取り出す（前後の空白は除く。URL 欄は normalizeUrlInput で整える）。
  * @returns {Object<string, string>}
  */
 function readForm() {
   const values = {};
   APP_CONFIG.fields.forEach(f => {
-    values[f.key] = editFormEl.elements[f.key].value.trim();
+    const raw = editFormEl.elements[f.key].value;
+    values[f.key] = f.type === "url" ? normalizeUrlInput(raw) : raw.trim();
   });
   return values;
 }
