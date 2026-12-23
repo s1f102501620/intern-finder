@@ -554,3 +554,70 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }
 }
+
+/* =====================================================
+   近い締切のまとめ（横並びのチップ）
+===================================================== */
+.upcoming {
+  margin-bottom: 14px;
+}
+.upcoming-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.upcoming-list {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;              /* スマホでは横スクロール */
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.upcoming-list::-webkit-scrollbar { display: none; }
+.upcoming-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 96px;
+  max-width: 160px;
+  min-height: 44px;              /* タップしやすい高さ */
+  padding: 6px 12px;
+  border: 1.5px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.upcoming-chip.is-soon   { border-left-color: var(--clr-soon); background: var(--clr-soon-bg); }
+.upcoming-chip.is-normal { border-left-color: var(--accent); }
+.upcoming-chip:hover,
+.upcoming-chip:focus-visible { border-color: var(--accent); }
+.upcoming-days {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.upcoming-chip.is-soon .upcoming-days { color: var(--clr-soon); }
+.upcoming-name {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* チップから移動したカードを一瞬強調する */
+.record-card.is-highlighted {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  transition: outline-color .3s;
+}

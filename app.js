@@ -58,6 +58,15 @@ const TEXTAREA_PREVIEW_MAX_CHARS = 80;
 /** 検索ボックスのキーワード区切り（半角・全角スペース） */
 const SEARCH_SPLIT_PATTERN = /[\s　]+/;
 
+/** 「近い締切」まとめに出す範囲（今日から何日後の締切まで） */
+const UPCOMING_DAYS = 7;
+
+/** 「近い締切」まとめに出す最大件数（多すぎると横スクロールが長くなるため） */
+const UPCOMING_MAX_ITEMS = 10;
+
+/** まとめのチップから移動したカードを強調表示しておく時間 */
+const CARD_HIGHLIGHT_MS = 1600;
+
 /**
  * 締切の緊急度。CSS クラス名 `is-<値>` にも使う。
  * @readonly
@@ -102,6 +111,9 @@ const searchInputEl    = document.getElementById("searchInput");
 const sortSelectEl     = document.getElementById("sortSelect");
 const doneLastCheckEl  = document.getElementById("doneLastCheck");
 const statusTabsEl     = document.getElementById("statusTabs");
+const upcomingStripEl  = document.getElementById("upcomingStrip");
+const upcomingTitleEl  = document.getElementById("upcomingTitle");
+const upcomingListEl   = document.getElementById("upcomingList");
 const emptyHintEl      = document.getElementById("emptyHint");
 const recordListEl     = document.getElementById("recordList");
 const addBtnEl         = document.getElementById("addBtn");
@@ -510,6 +522,7 @@ function buildCard(record) {
   const urgency = getUrgency(record);
   const li = document.createElement("li");
   li.className = `record-card is-${urgency}`;
+  li.dataset.id = record.id; // 「近い締切」チップからの移動先を探すため
 
   // ── 見出し行：タイトル・サブタイトル・状態バッジ・編集ボタン ──
   const head = document.createElement("div");
@@ -580,6 +593,81 @@ function buildCard(record) {
 }
 
 /* =====================================================
+   描画 ── 近い締切のまとめ
+===================================================== */
+
+/**
+ * 今日〜UPCOMING_DAYS 日以内に締切がある未完了のレコードを、締切が近い順に返す。
+ * 絞り込み・検索に関係なく全レコードから選ぶ（見落とし防止のため）。
+ * @returns {RecordItem[]}
+ */
+function getUpcomingRecords() {
+  return records
+    .filter(r => {
+      if (APP_CONFIG.doneStatuses.includes(r[APP_CONFIG.statusField])) return false;
+      const days = daysUntil(r[APP_CONFIG.deadlineField]);
+      return days !== null && days >= 0 && days <= UPCOMING_DAYS;
+    })
+    .sort(compareByDeadline)
+    .slice(0, UPCOMING_MAX_ITEMS);
+}
+
+/**
+ * 「近い締切」まとめ（横並びのチップ）を描画する。0件なら隠す。
+ * @returns {void}
+ */
+function renderUpcoming() {
+  const upcoming = getUpcomingRecords();
+  upcomingStripEl.hidden = upcoming.length === 0;
+  upcomingListEl.innerHTML = "";
+  if (upcoming.length === 0) return;
+
+  upcomingTitleEl.textContent = `${UPCOMING_DAYS}日以内の${getField(APP_CONFIG.deadlineField).label}`;
+  upcoming.forEach(r => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `upcoming-chip is-${getUrgency(r)}`;
+
+    const days = document.createElement("span");
+    days.className = "upcoming-days";
+    days.textContent = formatDaysLeft(daysUntil(r[APP_CONFIG.deadlineField]));
+    const title = document.createElement("span");
+    title.className = "upcoming-name";
+    title.textContent = r[APP_CONFIG.titleField] || "（無題）";
+
+    btn.append(days, title);
+    btn.setAttribute("aria-label", `${title.textContent}（${days.textContent}）のカードへ移動`);
+    btn.addEventListener("click", () => scrollToCard(r.id));
+    li.appendChild(btn);
+    upcomingListEl.appendChild(li);
+  });
+}
+
+/**
+ * 指定 id のカードまでスクロールして一時的に強調する。
+ * 絞り込みや検索で隠れているときは、絞り込みを解除してから移動する。
+ * @param {string} id
+ * @returns {void}
+ */
+function scrollToCard(id) {
+  const findCard = () => recordListEl.querySelector(`[data-id="${CSS.escape(id)}"]`);
+  let card = findCard();
+  if (!card) {
+    filterStatus = STATUS_ALL;
+    searchText = "";
+    searchInputEl.value = "";
+    render();
+    card = findCard();
+    if (!card) return;
+    showToast("絞り込みを解除しました");
+  }
+  card.scrollIntoView({ behavior: "smooth", block: "center" });
+  card.classList.add("is-highlighted");
+  setTimeout(() => card.classList.remove("is-highlighted"), CARD_HIGHLIGHT_MS);
+}
+
+/* =====================================================
    描画 ── エントリーポイント
 ===================================================== */
 
@@ -607,6 +695,7 @@ function updateDocumentTitle(soonCount) {
  */
 function render() {
   renderStatusTabs();
+  renderUpcoming();
 
   const visible = getVisibleRecords();
 
