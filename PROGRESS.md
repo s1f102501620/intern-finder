@@ -267,3 +267,16 @@
 1. GitHub Pages を有効化（Settings → Pages → main / root）して README にデモ URL を追記（※ユーザー操作が必要）。このPR（#1）がかなり大きくなったので、問題なければマージしてもらう。
 2. 企業名の比較で「株式会社」「(株)」の有無を無視するか検討（今は区別する）。無視するなら設定 `duplicateIgnoreWords` のように用途ごとに指定できる形にする。
 3. 候補が出ないサイトの一覧（`TITLE_SUGGEST_IGNORED_HOSTS`）は、実際に使ってみて足りないものがあれば追加する。
+
+## 2026-12-31 (木) 06:50頃 JST — 重複チェックで「株式会社」「(株)」の有無を無視
+
+### 今回やったこと
+- 設定に **`duplicateIgnoreWords`**（項目 key → 無視する語の配列）を追加。重複チェックで比べる前にその語を取り除く（`removeDuplicateIgnoreWords`。値と語の両方に NFKC・小文字化・空白除去をかけるので「㈱」「（株）」も「(株)」扱い）。取り除いて空になるときは元の値で比べる。
+- 共通定数 **`COMPANY_SUFFIX_WORDS`**（`config.js`）：株式会社・有限会社・合同会社・合資会社・合名会社・(株)・(有)・(同)・Co., Ltd.・Inc.・Ltd.・LLC。「inc」のように他の単語の一部になりやすい語はピリオド・カンマ付きの形だけ。
+- intern・job プリセットで `duplicateIgnoreWords: { company: COMPANY_SUFFIX_WORDS }` を指定。event は指定なし（従来どおり）。`config.js` の型定義、DESIGN.md に追記。
+- 確認：Playwright（360px）で「株式会社サンプル」と「(株)サンプル」「㈱サンプル」「サンプル株式会社」「Sample, Inc.」と「sample」が同じ扱い、「Incubate」は削られない、event では従来どおり区別、保存時（`findDuplicates`）と読み込み時（`countImportDuplicates`）の両方で検出、を確認。JS エラーなし。
+
+### 次にやること（具体的に）
+1. GitHub Pages を有効化（Settings → Pages → main / root）して README にデモ URL を追記（※ユーザー操作が必要）。このPR（#1）がかなり大きくなったので、問題なければマージしてもらう。
+2. 候補が出ないサイトの一覧（`TITLE_SUGGEST_IGNORED_HOSTS`）は、実際に使ってみて足りないものがあれば追加する。
+3. URL から企業名の候補を出すとき（`suggestTitleFromUrl`）も、既存レコードに同じドメインの企業があればその企業名を候補の先頭に出す（入力の表記ゆれを減らす）。

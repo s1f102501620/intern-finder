@@ -23,6 +23,8 @@ registerPreset({
 
     // 同じ URL、または同じ組み合わせのものを追加しようとしたら確認する
     duplicateKeys: [["url"], ["company", "role"]],
+    // 重複チェックで企業名の「株式会社」「(株)」などの有無を無視する（「㈱」「（株）」も同じ扱い）
+    duplicateIgnoreWords: { company: COMPANY_SUFFIX_WORDS },
 
     fields: [
       { key: "company",  label: "企業名", type: "text",     required: true,  placeholder: "例：株式会社サンプル", searchable: true, showInCard: true },

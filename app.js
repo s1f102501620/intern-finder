@@ -1201,9 +1201,38 @@ function closeDialog() {
  * @returns {string}
  */
 function normalizeForDuplicate(field, value) {
-  let v = String(value || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+  let v = normalizeDuplicateText(value);
   if (field.type === "url") v = v.replace(DUPLICATE_URL_TRIM_PATTERN, "");
-  return v;
+  return removeDuplicateIgnoreWords(field.key, v);
+}
+
+/**
+ * 重複チェック用の基本のそろえ方（NFKC・小文字化・空白除去）。
+ * 値と無視する語（duplicateIgnoreWords）の両方に同じ処理をかけるために分けている。
+ * @param {string} text
+ * @returns {string}
+ */
+function normalizeDuplicateText(text) {
+  return String(text || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+}
+
+/**
+ * APP_CONFIG.duplicateIgnoreWords で指定された語（「株式会社」「(株)」など）を取り除く。
+ * NFKC をかけてから比べるので「㈱」「（株）」も「(株)」として扱われる。
+ * 取り除くと空になる場合（企業名が「株式会社」だけ等）は元の値のまま返す。
+ * @param {string} key - 項目の key
+ * @param {string} normalized - normalizeDuplicateText 済みの値
+ * @returns {string}
+ */
+function removeDuplicateIgnoreWords(key, normalized) {
+  const words = (APP_CONFIG.duplicateIgnoreWords || {})[key];
+  if (!Array.isArray(words) || words.length === 0 || !normalized) return normalized;
+  let v = normalized;
+  for (const word of words) {
+    const w = normalizeDuplicateText(word);
+    if (w) v = v.split(w).join("");
+  }
+  return v || normalized;
 }
 
 /**
