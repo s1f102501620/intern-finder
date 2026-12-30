@@ -41,6 +41,9 @@ const TITLE_SUGGEST_SUFFIXES = [
   "com", "net", "org", "jp", "io", "co", "dev", "app", "inc", "biz", "info", "tech",
 ];
 
+/** 見出し候補が「同じサイトの登録済みレコード」から来たときに候補ボタンへ添える説明 */
+const TITLE_SUGGEST_FROM_RECORDS_NOTE = "同じサイトの登録あり";
+
 /** 就活サイトなど、ドメインが企業名にならないサイト（見出し候補を出さない）。末尾一致で判定 */
 const TITLE_SUGGEST_IGNORED_HOSTS = [
   "mynavi.jp", "rikunabi.com", "onecareer.jp", "wantedly.com", "offerbox.jp", "goodfind.jp",
@@ -1051,42 +1054,81 @@ function buildTitleSuggestButton(titleInput) {
 }
 
 /**
- * URL の文字列から見出し（企業名など）の候補を作る。
- * 例：https://recruit.sample-tech.co.jp/intern → "sample-tech"
- * 就活サイトなど TITLE_SUGGEST_IGNORED_HOSTS のドメインや、URL でないときは空文字。
+ * URL の文字列からサイトを表す情報を取り出す。
+ * 例：https://recruit.sample-tech.co.jp/intern → { name: "sample-tech", siteKey: "sample-tech.co.jp" }
+ * 就活サイトなど TITLE_SUGGEST_IGNORED_HOSTS のドメインや、URL でないときは null。
  * @param {string} urlText
- * @returns {string}
+ * @returns {{name: string, siteKey: string}|null} name: 見出し候補にする名前部分 / siteKey: 同じ企業のサイトか比べる鍵
  */
-function suggestTitleFromUrl(urlText) {
-  const value = normalizeUrlInput(urlText);
-  if (!URL_PATTERN.test(value)) return "";
+function parseSiteFromUrl(urlText) {
+  const value = normalizeUrlInput(String(urlText || ""));
+  if (!URL_PATTERN.test(value)) return null;
   let host;
   try {
     host = new URL(value).hostname.toLowerCase();
   } catch {
-    return "";
+    return null;
   }
-  if (!host || /^[\d.]+$/.test(host) || host === "localhost") return "";
-  if (TITLE_SUGGEST_IGNORED_HOSTS.some(h => host === h || host.endsWith("." + h))) return "";
+  if (!host || /^[\d.]+$/.test(host) || host === "localhost") return null;
+  if (TITLE_SUGGEST_IGNORED_HOSTS.some(h => host === h || host.endsWith("." + h))) return null;
 
   let labels = host.split(".");
+  let suffix = "";
   // 末尾（co.jp / com など）を、ドメイン名が1つ以上残る範囲で取り除く
-  for (const suffix of TITLE_SUGGEST_SUFFIXES) {
-    const parts = suffix.split(".");
+  for (const candidate of TITLE_SUGGEST_SUFFIXES) {
+    const parts = candidate.split(".");
     const tail = labels.slice(-parts.length).join(".");
-    if (labels.length > parts.length && tail === suffix) {
+    if (labels.length > parts.length && tail === candidate) {
       labels = labels.slice(0, -parts.length);
+      suffix = candidate;
       break;
     }
   }
   // 先頭の www / recruit などを取り除く
   while (labels.length > 1 && TITLE_SUGGEST_SUBDOMAINS.includes(labels[0])) labels.shift();
   // 残りのうち一番右（登録ドメインの名前部分）を候補にする
-  return labels[labels.length - 1] || "";
+  const name = labels[labels.length - 1] || "";
+  if (!name) return null;
+  return { name, siteKey: suffix ? `${name}.${suffix}` : name };
+}
+
+/**
+ * URL の文字列から見出し（企業名など）の候補を作る。
+ * 例：https://recruit.sample-tech.co.jp/intern → "sample-tech"
+ * @param {string} urlText
+ * @returns {string} 候補がなければ空文字
+ */
+function suggestTitleFromUrl(urlText) {
+  const site = parseSiteFromUrl(urlText);
+  return site ? site.name : "";
+}
+
+/**
+ * 同じサイト（siteKey が同じ URL）を持つ登録済みレコードの見出し（企業名）を探す。
+ * 複数あれば最後に更新したものを使う。編集中のレコード自身は除く。
+ * 「sample-tech」より「株式会社サンプルテック」のように、自分で入れた表記をそろえて使えるようにするため。
+ * @param {string} urlText
+ * @returns {string} 見つからなければ空文字
+ */
+function findTitleFromSameSite(urlText) {
+  const site = parseSiteFromUrl(urlText);
+  const urlField = APP_CONFIG.fields.find(f => f.type === "url");
+  if (!site || !urlField) return "";
+  let best = null;
+  for (const record of records) {
+    if (record.id === editingId) continue;
+    const title = String(record[APP_CONFIG.titleField] || "").trim();
+    if (!title) continue;
+    const other = parseSiteFromUrl(record[urlField.key]);
+    if (!other || other.siteKey !== site.siteKey) continue;
+    if (!best || (record.updatedAt || 0) > (best.updatedAt || 0)) best = record;
+  }
+  return best ? String(best[APP_CONFIG.titleField]).trim() : "";
 }
 
 /**
  * 見出し項目が空で、URL 欄からの候補があるときだけ候補ボタンを表示する。
+ * 同じサイトの登録済みレコードがあればその見出しを優先し、なければドメイン名を候補にする。
  * suggestTitleFromUrl が無効なプリセットでは何もしない。
  * @returns {void}
  */
@@ -1095,12 +1137,16 @@ function updateTitleSuggestion() {
   if (!btn) return;
   const titleInput = editFormEl.elements[APP_CONFIG.titleField];
   const urlField = APP_CONFIG.fields.find(f => f.type === "url");
-  const candidate = urlField && !titleInput.value.trim()
-    ? suggestTitleFromUrl(editFormEl.elements[urlField.key].value)
-    : "";
+  const urlText = urlField && !titleInput.value.trim() ? editFormEl.elements[urlField.key].value : "";
+  const fromRecords = urlText ? findTitleFromSameSite(urlText) : "";
+  const candidate = fromRecords || (urlText ? suggestTitleFromUrl(urlText) : "");
   btn.hidden = !candidate;
   btn.dataset.value = candidate;
-  btn.textContent = candidate ? `候補：「${candidate}」を入れる` : "";
+  btn.textContent = !candidate
+    ? ""
+    : fromRecords
+      ? `候補：「${candidate}」を入れる（${TITLE_SUGGEST_FROM_RECORDS_NOTE}）`
+      : `候補：「${candidate}」を入れる`;
 }
 
 /**

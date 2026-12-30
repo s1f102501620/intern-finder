@@ -57,6 +57,7 @@
 ## 見出し項目の候補（URL から）
 - 設定 `suggestTitleFromUrl: true` の用途（intern / job）だけ。追加・編集フォームで見出し項目（企業名）が空のとき、URL 欄のドメインから候補を作り「候補：「◯◯」を入れる」ボタンを見出し欄の下に出す。押すと入力される（自動では入れない）。
 - 作り方（`suggestTitleFromUrl`）：ホスト名から末尾（`TITLE_SUGGEST_SUFFIXES`：co.jp / com など）と先頭の採用用サブドメイン（`TITLE_SUGGEST_SUBDOMAINS`：www / recruit / careers など）を除き、一番右の部分を候補にする。例 `recruit.sample-tech.co.jp` → `sample-tech`。
+- 登録済みのレコードに同じサイト（`parseSiteFromUrl` の `siteKey`＝名前部分＋末尾。例 `sample-tech.co.jp`）の URL があれば、ドメイン名の代わりにそのレコードの見出し（例「株式会社サンプルテック」）を候補にし、ボタンに「（同じサイトの登録あり）」と添える（`findTitleFromSameSite`）。複数あれば最後に更新したもの。編集中のレコード自身は除く。`sample-tech.com` と `sample-tech.co.jp` は別サイト扱い。
 - 就活サイト・フォーム・SNS など、ドメインが企業名にならないサイト（`TITLE_SUGGEST_IGNORED_HOSTS`）や IP アドレスでは出さない。
 - イベント用途はイベント名とドメインが一致しないので無効。
 

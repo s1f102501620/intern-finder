@@ -280,3 +280,17 @@
 1. GitHub Pages を有効化（Settings → Pages → main / root）して README にデモ URL を追記（※ユーザー操作が必要）。このPR（#1）がかなり大きくなったので、問題なければマージしてもらう。
 2. 候補が出ないサイトの一覧（`TITLE_SUGGEST_IGNORED_HOSTS`）は、実際に使ってみて足りないものがあれば追加する。
 3. URL から企業名の候補を出すとき（`suggestTitleFromUrl`）も、既存レコードに同じドメインの企業があればその企業名を候補の先頭に出す（入力の表記ゆれを減らす）。
+
+## 2026-12-31 (木) 07:20頃 JST（同じ回の2周目） — 同じサイトの登録済み企業名を候補に
+
+### 今回やったこと
+- URL から企業名の候補を出すとき、**登録済みレコードに同じサイトの URL があれば、そのレコードの企業名を候補にする**（例：`careers.sample-tech.co.jp` を入れると「候補：「株式会社サンプルテック」を入れる（同じサイトの登録あり）」）。表記ゆれを減らすため（`findTitleFromSameSite`、定数 `TITLE_SUGGEST_FROM_RECORDS_NOTE`）。
+- ドメイン解析を `parseSiteFromUrl`（`{ name, siteKey }` を返す）に切り出し、`suggestTitleFromUrl` はそれを使う形に整理（動きは従来どおり）。`siteKey` は名前部分＋末尾（`sample-tech.co.jp`）で、www / recruit などのサブドメインの違いは同じサイト扱い、`.com` と `.co.jp` は別サイト扱い。
+- 同じサイトが複数あれば最後に更新したもの。編集中のレコード自身は除く。就活サイト（`TITLE_SUGGEST_IGNORED_HOSTS`）は従来どおり候補なし。
+- DESIGN.md・README に追記。
+- 確認：Playwright（360px）で、サブドメイン違いで登録済みの企業名（新しい方）が候補・押すと入力される・別ドメインはドメイン名が候補・マイナビは候補なし・`.com` 違いは別扱い・横はみ出しなし、を確認。JS エラーなし。
+
+### 次にやること（具体的に）
+1. GitHub Pages を有効化（Settings → Pages → main / root）して README にデモ URL を追記（※ユーザー操作が必要）。このPR（#1）がかなり大きくなったので、問題なければマージしてもらう。
+2. 候補が出ないサイトの一覧（`TITLE_SUGGEST_IGNORED_HOSTS`）は、実際に使ってみて足りないものがあれば追加する。
+3. 企業名の入力欄に、登録済みの企業名を `<datalist>` で補完候補として出す（URL がないときも表記をそろえられるように）。
