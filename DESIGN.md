@@ -53,6 +53,12 @@
 - 日付を選んでいる間に ＋ で追加すると、締切欄にその日付が入った状態でフォームが開く（`getDefaultFieldValue`）。
 - 用途が event なら「開催日」で同じように動く（項目名は `getField(deadlineField).label` から）。
 
+## 見出し項目の候補（URL から）
+- 設定 `suggestTitleFromUrl: true` の用途（intern / job）だけ。追加・編集フォームで見出し項目（企業名）が空のとき、URL 欄のドメインから候補を作り「候補：「◯◯」を入れる」ボタンを見出し欄の下に出す。押すと入力される（自動では入れない）。
+- 作り方（`suggestTitleFromUrl`）：ホスト名から末尾（`TITLE_SUGGEST_SUFFIXES`：co.jp / com など）と先頭の採用用サブドメイン（`TITLE_SUGGEST_SUBDOMAINS`：www / recruit / careers など）を除き、一番右の部分を候補にする。例 `recruit.sample-tech.co.jp` → `sample-tech`。
+- 就活サイト・フォーム・SNS など、ドメインが企業名にならないサイト（`TITLE_SUGGEST_IGNORED_HOSTS`）や IP アドレスでは出さない。
+- イベント用途はイベント名とドメインが一致しないので無効。
+
 ## 流用（プリセット）
 - 用途ごとの設定は `configs/*.js` に置き、`registerPreset({ id, label, config })` で登録する。
   - `intern`（既定）：インターン。`storageKey` は旧版と同じ `intern_finder_records_v1`（既存データをそのまま表示）。

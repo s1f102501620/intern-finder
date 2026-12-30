@@ -32,6 +32,23 @@ const URL_LABEL_MAX_PATH_CHARS = 16;
 /** 文章の中から最初の URL を探す形式（共有メニューの「タイトル＋URL」などから取り出す） */
 const URL_IN_TEXT_PATTERN = /https?:\/\/[^\s"'<>（）「」、。]+/i;
 
+/** 見出し候補を作るとき、ドメインの先頭から取り除く採用ページ用のサブドメイン */
+const TITLE_SUGGEST_SUBDOMAINS = ["www", "recruit", "recruiting", "saiyo", "career", "careers", "job", "jobs", "intern", "internship", "hr"];
+
+/** 見出し候補を作るとき、ドメインの末尾から取り除く部分（長いものから順に照合） */
+const TITLE_SUGGEST_SUFFIXES = [
+  "co.jp", "ne.jp", "or.jp", "ac.jp", "go.jp", "ed.jp", "gr.jp", "lg.jp",
+  "com", "net", "org", "jp", "io", "co", "dev", "app", "inc", "biz", "info", "tech",
+];
+
+/** 就活サイトなど、ドメインが企業名にならないサイト（見出し候補を出さない）。末尾一致で判定 */
+const TITLE_SUGGEST_IGNORED_HOSTS = [
+  "mynavi.jp", "rikunabi.com", "onecareer.jp", "wantedly.com", "offerbox.jp", "goodfind.jp",
+  "gaishishukatsu.com", "unistyleinc.com", "labbase.jp", "type.jp", "en-japan.com", "doda.jp",
+  "talentsquare.co.jp", "supporterz.jp", "paiza.jp", "google.com", "forms.gle", "docs.google.com",
+  "x.com", "twitter.com", "instagram.com", "linkedin.com", "note.com", "connpass.com", "peatix.com",
+];
+
 /** 省略した印 */
 const ELLIPSIS = "…";
 
@@ -986,12 +1003,96 @@ function buildFormFields() {
     if (field.placeholder) input.placeholder = field.placeholder;
     if (field.type === "url") {
       // 「タイトル https://…」のような貼り付けは、入力欄を離れたときに URL だけにする
-      input.addEventListener("blur", () => { input.value = normalizeUrlInput(input.value); });
+      input.addEventListener("blur", () => {
+        input.value = normalizeUrlInput(input.value);
+        updateTitleSuggestion();
+      });
+      input.addEventListener("input", updateTitleSuggestion);
     }
 
     wrap.append(label, input);
+    if (field.key === APP_CONFIG.titleField && APP_CONFIG.suggestTitleFromUrl) {
+      wrap.appendChild(buildTitleSuggestButton(input));
+      input.addEventListener("input", updateTitleSuggestion);
+    }
     formFieldsEl.appendChild(wrap);
   });
+}
+
+/* =====================================================
+   見出し項目の候補（URL のドメインから）
+===================================================== */
+
+/**
+ * 見出し項目の下に出す「候補：◯◯ を入れる」ボタンを作る（最初は非表示）。
+ * @param {HTMLInputElement} titleInput - 見出し項目の入力欄
+ * @returns {HTMLButtonElement}
+ */
+function buildTitleSuggestButton(titleInput) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "titleSuggestBtn";
+  btn.className = "title-suggest";
+  btn.hidden = true;
+  btn.addEventListener("click", () => {
+    titleInput.value = btn.dataset.value || "";
+    btn.hidden = true;
+    titleInput.focus();
+  });
+  return btn;
+}
+
+/**
+ * URL の文字列から見出し（企業名など）の候補を作る。
+ * 例：https://recruit.sample-tech.co.jp/intern → "sample-tech"
+ * 就活サイトなど TITLE_SUGGEST_IGNORED_HOSTS のドメインや、URL でないときは空文字。
+ * @param {string} urlText
+ * @returns {string}
+ */
+function suggestTitleFromUrl(urlText) {
+  const value = normalizeUrlInput(urlText);
+  if (!URL_PATTERN.test(value)) return "";
+  let host;
+  try {
+    host = new URL(value).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+  if (!host || /^[\d.]+$/.test(host) || host === "localhost") return "";
+  if (TITLE_SUGGEST_IGNORED_HOSTS.some(h => host === h || host.endsWith("." + h))) return "";
+
+  let labels = host.split(".");
+  // 末尾（co.jp / com など）を、ドメイン名が1つ以上残る範囲で取り除く
+  for (const suffix of TITLE_SUGGEST_SUFFIXES) {
+    const parts = suffix.split(".");
+    const tail = labels.slice(-parts.length).join(".");
+    if (labels.length > parts.length && tail === suffix) {
+      labels = labels.slice(0, -parts.length);
+      break;
+    }
+  }
+  // 先頭の www / recruit などを取り除く
+  while (labels.length > 1 && TITLE_SUGGEST_SUBDOMAINS.includes(labels[0])) labels.shift();
+  // 残りのうち一番右（登録ドメインの名前部分）を候補にする
+  return labels[labels.length - 1] || "";
+}
+
+/**
+ * 見出し項目が空で、URL 欄からの候補があるときだけ候補ボタンを表示する。
+ * suggestTitleFromUrl が無効なプリセットでは何もしない。
+ * @returns {void}
+ */
+function updateTitleSuggestion() {
+  const btn = document.getElementById("titleSuggestBtn");
+  if (!btn) return;
+  const titleInput = editFormEl.elements[APP_CONFIG.titleField];
+  const urlField = APP_CONFIG.fields.find(f => f.type === "url");
+  const candidate = urlField && !titleInput.value.trim()
+    ? suggestTitleFromUrl(editFormEl.elements[urlField.key].value)
+    : "";
+  btn.hidden = !candidate;
+  btn.dataset.value = candidate;
+  btn.textContent = candidate ? `候補：「${candidate}」を入れる` : "";
 }
 
 /**
@@ -1055,6 +1156,7 @@ function openDialog(record = null) {
     }
   });
 
+  updateTitleSuggestion();
   editDialogEl.showModal();
   editFormEl.elements[APP_CONFIG.fields[0].key].focus();
 }

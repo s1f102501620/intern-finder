@@ -54,6 +54,7 @@
  * @property {string[]}   doneStatuses    - 締切の強調をしない（終わった扱いの）状態
  * @property {string}     doneLastLabel   - 「終わった扱いのものを一覧の下へ」チェックボックスの文言
  * @property {number}     soonDays        - 締切が何日以内なら「もうすぐ」と強調するか
+ * @property {boolean}    [suggestTitleFromUrl] - URL を入れたとき、見出し項目が空ならドメインから候補を出すか（企業名など、ドメインと名前が近い用途向け）
  * @property {FieldDef[]} fields          - 項目の定義（この順で入力フォームに並ぶ）
  */
 

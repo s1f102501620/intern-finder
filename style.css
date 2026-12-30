@@ -465,6 +465,26 @@ body {
 .form-field select:focus,
 .form-field textarea:focus { outline: none; border-color: var(--accent); }
 
+/* 見出し項目の候補ボタン（URL のドメインから） */
+.title-suggest {
+  margin-top: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent-dark);
+  background: var(--accent-tint);
+  border: 1px dashed var(--accent);
+  border-radius: var(--r-full);
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title-suggest:hover { background: #d5ede9; }
+.title-suggest[hidden] { display: none; }
+
 .form-error {
   margin: 12px 0 0;
   color: var(--danger);

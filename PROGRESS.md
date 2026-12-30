@@ -208,3 +208,19 @@
 1. GitHub Pages を有効化（Settings → Pages → main / root）して README にデモ URL を追記（※ユーザー操作が必要）。このPR（#1）が大きくなったので、問題なければマージしてもらう。
 2. URL を貼ったとき、企業名（`titleField`）が空なら URL のドメインを placeholder に候補として出す（入力の手間を減らす）。
 3. カレンダーの締切がない日も押せるようにして「この日に追加」できるようにするか検討（今は締切のない日は押せない）。
+
+## 2026-12-30 (水) 21:05頃 JST — URL のドメインから企業名の候補を出す
+
+### 今回やったこと
+- 追加・編集フォームで、企業名（`titleField`）が空のまま URL を入れると、企業名の下に **「候補：「◯◯」を入れる」ボタン** を表示。押すと企業名に入る。placeholder だと確定できないので、押して入れるボタンにした（自動では入れない）。
+  - 候補の作り方（`suggestTitleFromUrl`）：ホスト名から末尾（`TITLE_SUGGEST_SUFFIXES`）と先頭の採用サブドメイン（`TITLE_SUGGEST_SUBDOMAINS`）を除いた一番右の部分。例 `https://recruit.sample-tech.co.jp/intern` → `sample-tech`。「タイトル＋URL」の貼り付けでも動く。
+  - 就活サイト・Google フォーム・SNS など（`TITLE_SUGGEST_IGNORED_HOSTS`）と IP アドレスでは出さない。
+  - URL 欄の入力・離脱、企業名の入力、フォームを開いたときに表示を更新（`updateTitleSuggestion`）。
+  - 設定に `suggestTitleFromUrl` を追加し、intern / job プリセットだけ有効（イベント名はドメインと一致しないので event は無効）。
+- DESIGN.md に「見出し項目の候補（URL から）」の節、README の使い方に追記。
+- 確認：Playwright（360px）で、候補の生成（7パターン）・ボタン表示・押すと入力・企業名を入力すると消える・空に戻すと再表示・保存・event では出ない・横はみ出しなしを確認。JS エラーなし。
+
+### 次にやること（具体的に）
+1. GitHub Pages を有効化（Settings → Pages → main / root）して README にデモ URL を追記（※ユーザー操作が必要）。このPR（#1）が大きくなったので、問題なければマージしてもらう。
+2. カレンダーの締切がない日も押せるようにして「この日に追加」できるようにするか検討（今は締切のない日は押せない）。例：締切のない日を押すと「◯/◯ に追加」ボタンだけのバーを出す。
+3. 候補が出ないサイトの一覧（`TITLE_SUGGEST_IGNORED_HOSTS`）は、実際に使ってみて足りないものがあれば追加する。

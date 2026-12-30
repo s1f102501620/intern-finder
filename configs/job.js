@@ -18,6 +18,7 @@ registerPreset({
     doneStatuses: ["内定", "お見送り", "辞退"],
     doneLastLabel: "結果が出たものを下へ",
     soonDays: 3,
+    suggestTitleFromUrl: true,
 
     fields: [
       { key: "company",  label: "企業名",       type: "text",     required: true,  placeholder: "例：株式会社サンプル", searchable: true, showInCard: true },
