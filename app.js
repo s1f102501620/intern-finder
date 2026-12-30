@@ -1429,6 +1429,37 @@ function mergeRecords(incoming) {
 }
 
 /**
+ * 読み込むレコードのうち、新しく追加されるもの（同じ id がないもの）で、
+ * 既存のレコードと duplicateKeys で重複するものの件数を数える。
+ * 同じ id のものは上書き・据え置きになるので数えない。
+ * @param {RecordItem[]} incoming
+ * @returns {number}
+ */
+function countImportDuplicates(incoming) {
+  const keySets = APP_CONFIG.duplicateKeys || [];
+  if (keySets.length === 0) return 0;
+  const existingIds = new Set(records.map(r => r.id));
+  return incoming.filter(item =>
+    !existingIds.has(item.id) &&
+    records.some(r => keySets.some(keys => isDuplicateByKeys(keys, item, r)))
+  ).length;
+}
+
+/**
+ * 読み込み前の確認文。似たデータがあれば件数を添える（取り込みは止めない）。
+ * @param {RecordItem[]} incoming
+ * @returns {string}
+ */
+function buildImportConfirmMessage(incoming) {
+  let message = `${incoming.length}件のデータを読み込みます（同じデータは新しい方で上書き）。`;
+  const dupCount = countImportDuplicates(incoming);
+  if (dupCount > 0) {
+    message += `\nうち ${dupCount}件は似た${APP_CONFIG.itemName}がすでに登録されています（別のデータとして追加されます）。`;
+  }
+  return `${message}\nよろしいですか？`;
+}
+
+/**
  * ファイル選択後の読み込み処理。
  * @param {Event} e
  * @returns {Promise<void>}
@@ -1440,7 +1471,7 @@ async function handleImportFile(e) {
 
   try {
     const incoming = parseBackup(await file.text());
-    if (!window.confirm(`${incoming.length}件のデータを読み込みます（同じデータは新しい方で上書き）。よろしいですか？`)) return;
+    if (!window.confirm(buildImportConfirmMessage(incoming))) return;
     const { added, updated } = mergeRecords(incoming);
     persist();
     render();
