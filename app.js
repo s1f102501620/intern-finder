@@ -188,6 +188,7 @@ const calendarGridEl       = document.getElementById("calendarGrid");
 const dateFilterBarEl      = document.getElementById("dateFilterBar");
 const dateFilterTextEl     = document.getElementById("dateFilterText");
 const dateFilterClearBtnEl = document.getElementById("dateFilterClearBtn");
+const dateFilterAddBtnEl   = document.getElementById("dateFilterAddBtn");
 
 /* =====================================================
    ユーティリティ（設定・日付）
@@ -814,7 +815,7 @@ function render() {
     emptyHintEl.textContent = `まだ${APP_CONFIG.itemName}がありません。右下の ＋ から追加してください。`;
   } else if (visible.length === 0) {
     emptyHintEl.textContent = dateFilter !== DATE_FILTER_NONE
-      ? `${formatDate(dateFilter)} の${getField(APP_CONFIG.deadlineField).label}はありません。`
+      ? `${formatDate(dateFilter)} の${getField(APP_CONFIG.deadlineField).label}はありません。「＋ この日に追加」から登録できます。`
       : "条件に合うものがありません。";
   }
   emptyHintEl.hidden = visible.length > 0;
@@ -904,8 +905,9 @@ function renderCalendar() {
       cell.appendChild(dot);
       cell.setAttribute("aria-label", `${formatDate(dateStr)} ${deadlineLabel} ${info.count}件`);
     } else {
-      cell.disabled = dateStr !== dateFilter; // 何もない日は押せない（選択中なら解除のため押せる）
-      cell.setAttribute("aria-label", formatDate(dateStr));
+      // 何もない日も押せる（選ぶと「この日に追加」ボタンから、その日付で登録できる）
+      cell.classList.add("is-empty");
+      cell.setAttribute("aria-label", `${formatDate(dateStr)} ${deadlineLabel}なし`);
     }
     calendarGridEl.appendChild(cell);
   }
@@ -929,7 +931,7 @@ function renderDateFilterBar() {
  */
 function handleCalendarDayClick(event) {
   const cell = event.target.closest(".calendar-day");
-  if (!cell || cell.disabled) return;
+  if (!cell) return;
   dateFilter = cell.dataset.date === dateFilter ? DATE_FILTER_NONE : cell.dataset.date;
   render();
 }
@@ -1459,6 +1461,8 @@ calendarToggleBtnEl.addEventListener("click", toggleCalendar);
 calendarPrevBtnEl.addEventListener("click", () => shiftCalendarMonth(-1));
 calendarNextBtnEl.addEventListener("click", () => shiftCalendarMonth(1));
 calendarGridEl.addEventListener("click", handleCalendarDayClick);
+// 選んだ日付を締切に入れてフォームを開く（openDialog → getDefaultFieldValue が dateFilter を使う）
+dateFilterAddBtnEl.addEventListener("click", () => openDialog());
 dateFilterClearBtnEl.addEventListener("click", () => {
   dateFilter = DATE_FILTER_NONE;
   render();

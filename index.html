@@ -64,8 +64,11 @@
 
       <!-- 日付で絞り込み中の表示（カレンダーで日付を選んだとき） -->
       <div id="dateFilterBar" class="date-filter-bar" hidden>
-        <span id="dateFilterText"></span>
-        <button id="dateFilterClearBtn" class="date-filter-clear" type="button">解除</button>
+        <span id="dateFilterText" class="date-filter-text"></span>
+        <div class="date-filter-actions">
+          <button id="dateFilterAddBtn" class="date-filter-clear date-filter-add" type="button">＋ この日に追加</button>
+          <button id="dateFilterClearBtn" class="date-filter-clear" type="button">解除</button>
+        </div>
       </div>
 
       <!-- 状態タブ（config.js の statusField の選択肢から JS が生成） -->
