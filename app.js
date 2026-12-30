@@ -49,6 +49,12 @@ const TITLE_SUGGEST_IGNORED_HOSTS = [
   "x.com", "twitter.com", "instagram.com", "linkedin.com", "note.com", "connpass.com", "peatix.com",
 ];
 
+/** 重複チェックで比べるとき、URL の末尾から取り除く部分（# 以降・末尾のスラッシュ） */
+const DUPLICATE_URL_TRIM_PATTERN = /(#.*)?\/*$/;
+
+/** 重複の確認ダイアログに並べる、見つかったレコードの最大件数 */
+const DUPLICATE_LIST_MAX_ITEMS = 3;
+
 /** 省略した印 */
 const ELLIPSIS = "…";
 
@@ -1184,6 +1190,82 @@ function closeDialog() {
 }
 
 /* =====================================================
+   重複登録のチェック
+===================================================== */
+
+/**
+ * 重複チェック用に値をそろえる。
+ * 全角・半角（NFKC）と大文字小文字をそろえ、空白を除く。URL は # 以降と末尾の / も除く。
+ * @param {FieldDef} field
+ * @param {string} value
+ * @returns {string}
+ */
+function normalizeForDuplicate(field, value) {
+  let v = String(value || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+  if (field.type === "url") v = v.replace(DUPLICATE_URL_TRIM_PATTERN, "");
+  return v;
+}
+
+/**
+ * 1つの項目の組み合わせ（APP_CONFIG.duplicateKeys の要素）で、2つの値が重複しているか。
+ * 組み合わせの項目がすべて同じで、かつどれか1つは空でないときに重複とみなす。
+ * @param {string[]} keys
+ * @param {Object<string, string>} a
+ * @param {Object<string, string>} b
+ * @returns {boolean}
+ */
+function isDuplicateByKeys(keys, a, b) {
+  let hasValue = false;
+  for (const key of keys) {
+    const field = getField(key);
+    if (!field) return false; // 設定ミス（存在しない key）は確認しない
+    const va = normalizeForDuplicate(field, a[key]);
+    if (va !== normalizeForDuplicate(field, b[key])) return false;
+    if (va) hasValue = true;
+  }
+  return hasValue;
+}
+
+/**
+ * 保存しようとしている値と重複する既存レコードを探す。
+ * 編集のときは自分自身を除き、さらに「値を変えた組み合わせ」だけを調べる
+ * （もともと重複していたものを、関係ない項目の編集のたびに聞かないため）。
+ * @param {Object<string, string>} values - 保存しようとしている値
+ * @param {RecordItem|null} original      - 編集前のレコード（新規なら null）
+ * @returns {{record: RecordItem, keys: string[]}[]} 見つかったレコードと、一致した組み合わせ
+ */
+function findDuplicates(values, original) {
+  const keySets = (APP_CONFIG.duplicateKeys || []).filter(keys =>
+    !original || keys.some(k => (original[k] || "") !== values[k])
+  );
+  if (keySets.length === 0) return [];
+
+  const found = [];
+  for (const record of records) {
+    if (original && record.id === original.id) continue;
+    const keys = keySets.find(ks => isDuplicateByKeys(ks, values, record));
+    if (keys) found.push({ record, keys });
+  }
+  return found;
+}
+
+/**
+ * 重複が見つかったときに保存してよいか確認する。
+ * @param {{record: RecordItem, keys: string[]}[]} duplicates
+ * @returns {boolean} 保存してよければ true
+ */
+function confirmDuplicates(duplicates) {
+  const lines = duplicates.slice(0, DUPLICATE_LIST_MAX_ITEMS).map(({ record, keys }) => {
+    const name = [record[APP_CONFIG.titleField], record[APP_CONFIG.subtitleField]].filter(Boolean).join(" / ") || "（無題）";
+    const labels = keys.map(k => getField(k).label).join("・");
+    return `・${name}（${labels}が同じ）`;
+  });
+  const rest = duplicates.length - lines.length;
+  if (rest > 0) lines.push(`ほか ${rest} 件`);
+  return window.confirm(`似た${APP_CONFIG.itemName}がすでに登録されています。\n${lines.join("\n")}\n\nそれでも保存しますか？`);
+}
+
+/* =====================================================
    操作ハンドラー
 ===================================================== */
 
@@ -1201,6 +1283,10 @@ function handleSubmit(e) {
     formErrorEl.hidden = false;
     return;
   }
+
+  const original = editingId ? records.find(r => r.id === editingId) || null : null;
+  const duplicates = findDuplicates(values, original);
+  if (duplicates.length > 0 && !confirmDuplicates(duplicates)) return; // フォームは開いたまま
 
   const now = Date.now();
   if (editingId) {

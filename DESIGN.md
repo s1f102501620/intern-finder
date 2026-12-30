@@ -60,6 +60,14 @@
 - 就活サイト・フォーム・SNS など、ドメインが企業名にならないサイト（`TITLE_SUGGEST_IGNORED_HOSTS`）や IP アドレスでは出さない。
 - イベント用途はイベント名とドメインが一致しないので無効。
 
+## 重複登録の確認
+- 設定 `duplicateKeys`（項目 key の配列の配列）で「重複とみなす組み合わせ」を決める。内側の項目がすべて同じ（かつどれか1つは空でない）なら重複。
+  - intern：`[["url"], ["company", "role"]]` / job：`[["url"], ["company", "course"]]` / event：`[["url"], ["name", "date"]]`
+- 比べるときは NFKC・小文字化・空白除去でそろえ、URL は `#` 以降と末尾の `/` も除く（`normalizeForDuplicate`）。
+- 保存時に見つかれば `window.confirm` で一致したレコード（最大 `DUPLICATE_LIST_MAX_ITEMS` 件）と一致した項目名を見せる。キャンセルならフォームは開いたまま。保存は止めない（同じ企業の別コースなど正当な場合があるため）。
+- 編集のときは自分自身を除き、値を変えた組み合わせだけ調べる（メモだけの編集で毎回聞かない）。
+- `duplicateKeys` を省略した用途では確認しない。
+
 ## 流用（プリセット）
 - 用途ごとの設定は `configs/*.js` に置き、`registerPreset({ id, label, config })` で登録する。
   - `intern`（既定）：インターン。`storageKey` は旧版と同じ `intern_finder_records_v1`（既存データをそのまま表示）。

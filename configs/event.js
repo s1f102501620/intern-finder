@@ -20,6 +20,9 @@ registerPreset({
     doneLastLabel: "終わったものを下へ",
     soonDays: 2,
 
+    // 同じ URL、または同じ組み合わせのものを追加しようとしたら確認する
+    duplicateKeys: [["url"], ["name", "date"]],
+
     fields: [
       { key: "name",      label: "イベント名", type: "text",     required: true,  placeholder: "例：IT業界研究セミナー", searchable: true, showInCard: true },
       { key: "organizer", label: "主催",       type: "text",     required: false, placeholder: "例：株式会社サンプル", searchable: true, showInCard: true },

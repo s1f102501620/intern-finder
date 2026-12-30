@@ -21,6 +21,9 @@ registerPreset({
     soonDays: 3,
     suggestTitleFromUrl: true,
 
+    // 同じ URL、または同じ組み合わせのものを追加しようとしたら確認する
+    duplicateKeys: [["url"], ["company", "role"]],
+
     fields: [
       { key: "company",  label: "企業名", type: "text",     required: true,  placeholder: "例：株式会社サンプル", searchable: true, showInCard: true },
       { key: "role",     label: "職種",   type: "text",     required: false, placeholder: "例：Webエンジニア（5days）", searchable: true, showInCard: true },

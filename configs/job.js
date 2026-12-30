@@ -20,6 +20,9 @@ registerPreset({
     soonDays: 3,
     suggestTitleFromUrl: true,
 
+    // 同じ URL、または同じ組み合わせのものを追加しようとしたら確認する
+    duplicateKeys: [["url"], ["company", "course"]],
+
     fields: [
       { key: "company",  label: "企業名",       type: "text",     required: true,  placeholder: "例：株式会社サンプル", searchable: true, showInCard: true },
       { key: "course",   label: "コース・職種", type: "text",     required: false, placeholder: "例：総合職（IT）", searchable: true, showInCard: true },
